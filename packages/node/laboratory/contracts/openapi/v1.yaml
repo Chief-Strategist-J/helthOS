@@ -1,0 +1,800 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Laboratory API
+  description: Lab order lifecycle, result entry, supervisor verification, and result release
+  version: 1.0.0
+  contact:
+    name: HealthOS Engineering
+servers:
+  - url: http://localhost:3009/api/v1
+    description: Local development
+  - url: https://api.healthos.internal/laboratory/v1
+    description: Internal production
+
+tags:
+  - name: lab-orders
+    description: Lab order management
+  - name: results
+    description: Lab result entry and management
+  - name: catalog
+    description: Lab test catalog
+
+paths:
+  /orders:
+    get:
+      tags: [lab-orders]
+      summary: List lab orders
+      operationId: listOrders
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/LabOrderStatus'
+        - name: patientId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of lab orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [lab-orders]
+      summary: Create a lab order
+      operationId: createOrder
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabOrderRequest'
+      responses:
+        '201':
+          description: Lab order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /orders/{orderId}:
+    get:
+      tags: [lab-orders]
+      summary: Get a lab order by ID
+      operationId: getOrder
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lab order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [lab-orders]
+      summary: Update lab order status
+      operationId: updateOrderStatus
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderStatusRequest'
+      responses:
+        '200':
+          description: Updated lab order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/{orderId}/cancel:
+    post:
+      tags: [lab-orders]
+      summary: Cancel a lab order
+      operationId: cancelOrder
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/patient/{patientId}:
+    get:
+      tags: [lab-orders]
+      summary: Get lab orders by patient
+      operationId: getOrdersByPatient
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: patientId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Patient lab orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderListResponse'
+
+  /results:
+    post:
+      tags: [results]
+      summary: Enter a lab result
+      operationId: enterResult
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterResultRequest'
+      responses:
+        '201':
+          description: Result entered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResultResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /results/order/{orderId}:
+    get:
+      tags: [results]
+      summary: Get results for a lab order
+      operationId: getResultsByOrder
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lab results for order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabResultResponse'
+
+  /results/{resultId}/verify:
+    post:
+      tags: [results]
+      summary: Verify a lab result (supervisor only)
+      operationId: verifyResult
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: resultId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyResultRequest'
+      responses:
+        '200':
+          description: Result verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResultResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /results/{resultId}/release:
+    post:
+      tags: [results]
+      summary: Release a lab result to clinicians
+      operationId: releaseResult
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: resultId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseResultRequest'
+      responses:
+        '200':
+          description: Result released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResultResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /catalog:
+    get:
+      tags: [catalog]
+      summary: List lab tests
+      operationId: listTests
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lab test catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabTestResponse'
+    post:
+      tags: [catalog]
+      summary: Create a lab test
+      operationId: createTest
+      parameters:
+        - name: X-Tenant-ID
+          in: header
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabTestRequest'
+      responses:
+        '201':
+          description: Lab test created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabTestResponse'
+
+  /catalog/search:
+    get:
+      tags: [catalog]
+      summary: Search lab tests
+      operationId: searchTests
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabTestResponse'
+
+  /catalog/{testId}:
+    get:
+      tags: [catalog]
+      summary: Get lab test by ID
+      operationId: getTest
+      parameters:
+        - name: testId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lab test details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabTestResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [catalog]
+      summary: Update a lab test
+      operationId: updateTest
+      parameters:
+        - name: testId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLabTestRequest'
+      responses:
+        '200':
+          description: Updated lab test
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabTestResponse'
+
+components:
+  schemas:
+    LabOrderStatus:
+      type: string
+      enum: [pending, sample_collected, processing, completed, cancelled]
+
+    LabResultStatus:
+      type: string
+      enum: [pending, entered, verified, released]
+
+    Priority:
+      type: string
+      enum: [routine, urgent, stat]
+
+    ResultFlag:
+      type: string
+      enum: [normal, high, low, critical, abnormal]
+
+    LabOrderTest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        labOrderId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        priority:
+          $ref: '#/components/schemas/Priority'
+        collectedAt:
+          type: string
+          format: date-time
+          nullable: true
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resultStatus:
+          $ref: '#/components/schemas/LabResultStatus'
+
+    LabOrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+          nullable: true
+        requestedBy:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/LabOrderStatus'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LabOrderListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabOrderResponse'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateLabOrderRequest:
+      type: object
+      required: [patientId, requestedBy, tests]
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        priority:
+          $ref: '#/components/schemas/Priority'
+        notes:
+          type: string
+        tests:
+          type: array
+          items:
+            type: object
+            required: [testId]
+            properties:
+              testId:
+                type: string
+                format: uuid
+              priority:
+                $ref: '#/components/schemas/Priority'
+
+    UpdateOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/LabOrderStatus'
+
+    LabResultResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        labOrderId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        value:
+          type: string
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        referenceRange:
+          type: string
+          nullable: true
+        flags:
+          $ref: '#/components/schemas/ResultFlag'
+        notes:
+          type: string
+          nullable: true
+        enteredBy:
+          type: string
+          format: uuid
+          nullable: true
+        verifiedBy:
+          type: string
+          format: uuid
+          nullable: true
+        releasedBy:
+          type: string
+          format: uuid
+          nullable: true
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+        releasedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    EnterResultRequest:
+      type: object
+      required: [labOrderId, testId, enteredBy]
+      properties:
+        labOrderId:
+          type: string
+          format: uuid
+        labOrderTestId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        value:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+        flags:
+          $ref: '#/components/schemas/ResultFlag'
+        notes:
+          type: string
+        enteredBy:
+          type: string
+          format: uuid
+
+    VerifyResultRequest:
+      type: object
+      required: [verifiedBy, isSupervisor]
+      properties:
+        verifiedBy:
+          type: string
+          format: uuid
+        isSupervisor:
+          type: boolean
+
+    ReleaseResultRequest:
+      type: object
+      required: [releasedBy]
+      properties:
+        releasedBy:
+          type: string
+          format: uuid
+
+    LabTestResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        code:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+        turnaroundHours:
+          type: integer
+        price:
+          type: number
+          nullable: true
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateLabTestRequest:
+      type: object
+      required: [name, code, category, unit, referenceRange]
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+        turnaroundHours:
+          type: integer
+          default: 24
+        price:
+          type: number
+        isActive:
+          type: boolean
+          default: true
+
+    UpdateLabTestRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+        turnaroundHours:
+          type: integer
+        price:
+          type: number
+        isActive:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        statusCode:
+          type: integer
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

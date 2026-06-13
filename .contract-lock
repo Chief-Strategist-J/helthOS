@@ -1,0 +1,7 @@
+# Contract Lock — pinned contract versions (Stage 2+)
+# Added when web frontend begins consuming backend APIs
+# Format:
+# consumer: node/web
+# contract: shared/contracts/openapi/auth/v1.yaml
+# version: v1
+# ---

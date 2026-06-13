@@ -1,0 +1,5 @@
+name: node/patients
+stage: 0
+owned_db: postgres/healthos_patients
+owned_events:
+  - patient.registered

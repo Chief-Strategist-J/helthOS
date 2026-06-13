@@ -1,0 +1,6 @@
+name: node/clinical
+stage: 0
+owned_db: postgres/healthos_clinical
+owned_events:
+  - encounter.finalized
+  - prescription.sent-to-pharmacy

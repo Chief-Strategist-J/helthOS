@@ -1,0 +1,31 @@
+{
+  "name": "@healthos/pharmacy",
+  "version": "0.1.0",
+  "description": "HealthOS Pharmacy service — prescription dispensing queue, stock management, batch/expiry tracking",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fastify": "4",
+    "@fastify/cors": "8",
+    "@fastify/helmet": "11",
+    "pg": "8",
+    "zod": "3",
+    "uuid": "9",
+    "@opentelemetry/sdk-node": "0.45",
+    "@opentelemetry/auto-instrumentations-node": "0.39"
+  },
+  "devDependencies": {
+    "typescript": "5",
+    "vitest": "1",
+    "@types/pg": "8",
+    "@types/uuid": "9",
+    "ts-node": "10"
+  }
+}

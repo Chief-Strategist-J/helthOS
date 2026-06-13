@@ -1,0 +1,565 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Laboratory API
+  version: 1.0.0
+  description: Lab order management, results, verification, and test catalog
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /lab/orders:
+    get:
+      summary: List lab orders
+      operationId: listLabOrders
+      tags: [Lab Orders]
+      parameters:
+        - name: patientId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, sample_collected, processing, completed, cancelled]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [routine, urgent, stat]
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated lab order list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create a lab order
+      operationId: createLabOrder
+      tags: [Lab Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabOrderRequest'
+      responses:
+        '201':
+          description: Lab order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/orders/{id}:
+    get:
+      summary: Get lab order by ID
+      operationId: getLabOrder
+      tags: [Lab Orders]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Lab order record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/orders/{id}/status:
+    put:
+      summary: Update lab order status
+      operationId: updateLabOrderStatus
+      tags: [Lab Orders]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLabOrderStatusRequest'
+      responses:
+        '200':
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/results:
+    post:
+      summary: Record a lab result for a test
+      operationId: createLabResult
+      tags: [Lab Results]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabResultRequest'
+      responses:
+        '201':
+          description: Lab result recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/results/{orderId}:
+    get:
+      summary: Get all results for a lab order
+      operationId: getLabResults
+      tags: [Lab Results]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lab results for the order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResultsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/results/{id}/verify:
+    post:
+      summary: Supervisor verification of a lab result
+      operationId: verifyLabResult
+      tags: [Lab Results]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Result verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/results/{id}/release:
+    post:
+      summary: Release verified result to clinicians
+      operationId: releaseLabResult
+      tags: [Lab Results]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Result released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /lab/tests:
+    get:
+      summary: Get lab test catalog
+      operationId: listLabTests
+      tags: [Lab Tests]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Paginated test catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabTestListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Add a test to the catalog (admin)
+      operationId: createLabTest
+      tags: [Lab Tests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabTestRequest'
+      responses:
+        '201':
+          description: Lab test added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabTest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    LabOrderTest:
+      type: object
+      required: [testId]
+      properties:
+        testId:
+          type: string
+          format: uuid
+        priority:
+          type: string
+          enum: [routine, urgent, stat]
+          default: routine
+        notes:
+          type: string
+
+    LabOrder:
+      type: object
+      required: [id, encounterId, patientId, status, tests, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, sample_collected, processing, completed, cancelled]
+        tests:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabOrderTest'
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LabOrderListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabOrder'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateLabOrderRequest:
+      type: object
+      required: [encounterId, patientId, tests]
+      properties:
+        encounterId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        tests:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LabOrderTest'
+
+    UpdateLabOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [sample_collected, processing, completed, cancelled]
+        notes:
+          type: string
+
+    LabResult:
+      type: object
+      required: [id, orderId, testId, value, unit, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        value:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+          nullable: true
+        flags:
+          type: string
+          enum: [normal, low, high, critical_low, critical_high]
+          nullable: true
+        status:
+          type: string
+          enum: [pending, verified, released]
+        verifiedBy:
+          type: string
+          format: uuid
+          nullable: true
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+        releasedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    LabResultsResponse:
+      type: object
+      required: [orderId, results]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabResult'
+
+    CreateLabResultRequest:
+      type: object
+      required: [orderId, testId, value, unit]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        value:
+          type: string
+        unit:
+          type: string
+        referenceRange:
+          type: string
+        flags:
+          type: string
+          enum: [normal, low, high, critical_low, critical_high]
+        verifiedBy:
+          type: string
+          format: uuid
+
+    LabTest:
+      type: object
+      required: [id, name, category, turnaroundHours, unit, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+        turnaroundHours:
+          type: integer
+        unit:
+          type: string
+        referenceRange:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    LabTestListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabTest'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateLabTestRequest:
+      type: object
+      required: [name, category, turnaroundHours, unit]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        turnaroundHours:
+          type: integer
+          minimum: 1
+        unit:
+          type: string
+        referenceRange:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Cannot process in current state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

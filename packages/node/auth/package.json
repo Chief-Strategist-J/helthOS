@@ -1,0 +1,40 @@
+{
+  "name": "@healthos/auth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HealthOS authentication service — login, logout, token refresh, password reset",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "migrate": "bash scripts/migrate.sh",
+    "lint": "eslint src --ext .ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^8.0.0",
+    "@fastify/helmet": "^11.0.0",
+    "@fastify/jwt": "^7.0.0",
+    "@fastify/rate-limit": "^9.0.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.39.0",
+    "@opentelemetry/sdk-node": "^0.45.0",
+    "bcrypt": "^5.0.0",
+    "fastify": "^4.0.0",
+    "pg": "^8.0.0",
+    "uuid": "^9.0.0",
+    "zod": "^3.0.0",
+    "jsonwebtoken": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.0",
+    "@types/node": "^20.0.0",
+    "@types/pg": "^8.0.0",
+    "@types/uuid": "^9.0.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "ts-node": "^10.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^1.0.0"
+  }
+}

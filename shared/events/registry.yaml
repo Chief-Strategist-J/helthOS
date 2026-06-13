@@ -1,0 +1,54 @@
+events:
+  - name: patient.registered
+    version: v1
+    owner: node/patients
+    schema: shared/contracts/json-schema/patient-registered/v1.json
+    description: Emitted when a new patient is registered
+  - name: appointment.booked
+    version: v1
+    owner: node/appointments
+    description: Emitted when appointment is created
+  - name: appointment.checked-in
+    version: v1
+    owner: node/appointments
+    description: Patient arrived and checked in
+  - name: encounter.finalized
+    version: v1
+    owner: node/clinical
+    description: Clinical encounter locked after doctor sign-off
+  - name: prescription.sent-to-pharmacy
+    version: v1
+    owner: node/clinical
+    description: Prescription sent to pharmacy queue
+  - name: prescription.dispensed
+    version: v1
+    owner: node/pharmacy
+    description: Medication fully or partially dispensed
+  - name: invoice.posted
+    version: v1
+    owner: node/billing
+    description: Invoice finalized and ready for payment
+  - name: payment.received
+    version: v1
+    owner: node/billing
+    description: Payment recorded against invoice
+  - name: stock.low-alert
+    version: v1
+    owner: node/inventory
+    description: Stock item fell below reorder level
+  - name: lab.result-released
+    version: v1
+    owner: node/laboratory
+    description: Lab result verified and released to clinicians
+  - name: tenant.activated
+    version: v1
+    owner: node/tenants
+    description: Hospital tenant became active
+  - name: tenant.suspended
+    version: v1
+    owner: node/tenants
+    description: Hospital tenant suspended
+  - name: license.issued
+    version: v1
+    owner: node/tenants
+    description: License key issued to tenant

@@ -1,0 +1,6 @@
+name: node/appointments
+stage: 0
+owned_db: postgres/healthos_appointments
+owned_events:
+  - appointment.booked
+  - appointment.checked-in

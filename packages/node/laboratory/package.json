@@ -1,0 +1,33 @@
+{
+  "name": "@healthos/laboratory",
+  "version": "0.1.0",
+  "description": "HealthOS laboratory service — lab order lifecycle, result entry, supervisor verification, result release",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "migrate": "bash scripts/migrate.sh",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fastify": "4",
+    "@fastify/cors": "8",
+    "@fastify/helmet": "11",
+    "pg": "8",
+    "zod": "3",
+    "uuid": "9",
+    "@opentelemetry/sdk-node": "0.45",
+    "@opentelemetry/auto-instrumentations-node": "0.39"
+  },
+  "devDependencies": {
+    "typescript": "5",
+    "vitest": "1",
+    "@types/pg": "8",
+    "@types/uuid": "9",
+    "ts-node": "10"
+  }
+}

@@ -1,0 +1,421 @@
+openapi: "3.0.3"
+info:
+  title: HealthOS Reports API
+  description: Reporting and analytics API for HealthOS platform
+  version: "1.0.0"
+  contact:
+    name: HealthOS Engineering
+servers:
+  - url: http://localhost:3011/api/v1
+    description: Local development
+
+tags:
+  - name: Summary
+    description: Summary report endpoints
+  - name: Revenue
+    description: Revenue and financial report endpoints
+  - name: Patients
+    description: Patient analytics endpoints
+  - name: Audit
+    description: Audit log endpoints
+  - name: Tenants
+    description: Platform admin tenant metrics (platform admin only)
+
+paths:
+  /reports/summary:
+    get:
+      tags: [Summary]
+      operationId: getSummaryReport
+      summary: Get summary report for the authenticated tenant
+      parameters:
+        - $ref: "#/components/parameters/XTenantId"
+      responses:
+        "200":
+          description: Summary report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports/revenue:
+    get:
+      tags: [Revenue]
+      operationId: getRevenueReport
+      summary: Get revenue report for the authenticated tenant
+      parameters:
+        - $ref: "#/components/parameters/XTenantId"
+        - $ref: "#/components/parameters/StartDate"
+        - $ref: "#/components/parameters/EndDate"
+      responses:
+        "200":
+          description: Revenue report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevenueReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports/patients:
+    get:
+      tags: [Patients]
+      operationId: getPatientsReport
+      summary: Get patient analytics for the authenticated tenant
+      parameters:
+        - $ref: "#/components/parameters/XTenantId"
+        - $ref: "#/components/parameters/StartDate"
+        - $ref: "#/components/parameters/EndDate"
+      responses:
+        "200":
+          description: Patients report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports/audit:
+    get:
+      tags: [Audit]
+      operationId: getAuditLog
+      summary: Get audit log for the authenticated tenant
+      parameters:
+        - $ref: "#/components/parameters/XTenantId"
+        - $ref: "#/components/parameters/StartDate"
+        - $ref: "#/components/parameters/EndDate"
+        - name: actorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: entity
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports/audit/ingest:
+    post:
+      tags: [Audit]
+      operationId: ingestAuditEvent
+      summary: Ingest an audit event from another service (internal)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAuditEvent"
+      responses:
+        "204":
+          description: Event accepted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports/tenants/metrics:
+    get:
+      tags: [Tenants]
+      operationId: getPlatformMetrics
+      summary: Get platform-wide tenant metrics (platform admin only)
+      responses:
+        "200":
+          description: Platform metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformMetrics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  parameters:
+    XTenantId:
+      name: x-tenant-id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StartDate:
+      name: startDate
+      in: query
+      schema:
+        type: string
+        format: date
+        example: "2024-01-01"
+    EndDate:
+      name: endDate
+      in: query
+      schema:
+        type: string
+        format: date
+        example: "2024-12-31"
+
+  schemas:
+    SummaryReport:
+      type: object
+      required:
+        - totalPatients
+        - todayPatients
+        - todayAppointments
+        - pendingInvoices
+        - totalRevenue
+        - lowStockItems
+        - pendingLabOrders
+      properties:
+        totalPatients:
+          type: integer
+        todayPatients:
+          type: integer
+        todayAppointments:
+          type: integer
+        pendingInvoices:
+          type: integer
+        totalRevenue:
+          type: number
+          format: double
+        lowStockItems:
+          type: integer
+        pendingLabOrders:
+          type: integer
+
+    RevenueReport:
+      type: object
+      required:
+        - totalRevenue
+        - paidAmount
+        - pendingAmount
+        - dailyBreakdown
+      properties:
+        totalRevenue:
+          type: number
+          format: double
+        paidAmount:
+          type: number
+          format: double
+        pendingAmount:
+          type: number
+          format: double
+        dailyBreakdown:
+          type: array
+          items:
+            type: object
+            required: [date, revenue, payments]
+            properties:
+              date:
+                type: string
+                format: date
+              revenue:
+                type: number
+                format: double
+              payments:
+                type: number
+                format: double
+
+    AuditEvent:
+      type: object
+      required:
+        - id
+        - action
+        - entity
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+          nullable: true
+        actorId:
+          type: string
+          format: uuid
+          nullable: true
+        actorEmail:
+          type: string
+          format: email
+          nullable: true
+        actorRole:
+          type: string
+          nullable: true
+        action:
+          type: string
+        entity:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+          nullable: true
+        beforeValue:
+          type: object
+          nullable: true
+        afterValue:
+          type: object
+          nullable: true
+        ipAddress:
+          type: string
+          nullable: true
+        userAgent:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateAuditEvent:
+      type: object
+      required:
+        - action
+        - entity
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        actorEmail:
+          type: string
+          format: email
+        actorRole:
+          type: string
+        action:
+          type: string
+        entity:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        beforeValue:
+          type: object
+        afterValue:
+          type: object
+        ipAddress:
+          type: string
+        userAgent:
+          type: string
+        metadata:
+          type: object
+
+    PlatformMetrics:
+      type: object
+      required:
+        - totalHospitals
+        - activeHospitals
+        - suspendedHospitals
+        - trialHospitals
+        - expiringIn30Days
+      properties:
+        totalHospitals:
+          type: integer
+        activeHospitals:
+          type: integer
+        suspendedHospitals:
+          type: integer
+        trialHospitals:
+          type: integer
+        expiringIn30Days:
+          type: integer
+
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

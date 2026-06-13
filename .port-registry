@@ -1,0 +1,7 @@
+# Port Registry — added when packages move to Stage 1
+# Format:
+# package: node/auth
+# port: database
+# adapter: postgres
+# version: "15"
+# ---

@@ -1,0 +1,4 @@
+name: node/reports
+stage: 0
+owned_db: postgres/healthos_reports
+owned_events: []

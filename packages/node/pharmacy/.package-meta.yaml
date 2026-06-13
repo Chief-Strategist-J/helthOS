@@ -1,0 +1,6 @@
+name: node/pharmacy
+stage: 0
+owned_db: postgres/healthos_pharmacy
+owned_events:
+  - prescription.dispensed
+  - stock.low-alert

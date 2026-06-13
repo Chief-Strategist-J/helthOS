@@ -1,0 +1,570 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Pharmacy API
+  version: 1.0.0
+  description: Prescription dispensing, stock management, and batch tracking
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /pharmacy/prescriptions:
+    get:
+      summary: Dispensing queue — prescriptions pending pharmacy action
+      operationId: listPharmacyPrescriptions
+      tags: [Dispensing]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, partial, dispensed]
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Pharmacy prescription queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PharmacyPrescriptionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/dispenses:
+    post:
+      summary: Record a dispense event for a prescription
+      operationId: createDispense
+      tags: [Dispensing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDispenseRequest'
+      responses:
+        '201':
+          description: Dispense recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispense'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/dispenses/{id}:
+    get:
+      summary: Get dispense record by ID
+      operationId: getDispense
+      tags: [Dispensing]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Dispense record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispense'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/stock:
+    get:
+      summary: List pharmacy stock items
+      operationId: listStock
+      tags: [Stock]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: lowStock
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated stock list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create a stock item
+      operationId: createStockItem
+      tags: [Stock]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStockItemRequest'
+      responses:
+        '201':
+          description: Stock item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/stock/{id}:
+    get:
+      summary: Get stock item by ID
+      operationId: getStockItem
+      tags: [Stock]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Stock item record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      summary: Update stock item metadata
+      operationId: updateStockItem
+      tags: [Stock]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStockItemRequest'
+      responses:
+        '200':
+          description: Updated stock item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/stock/receive:
+    post:
+      summary: Receive new stock from supplier
+      operationId: receiveStock
+      tags: [Stock]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveStockRequest'
+      responses:
+        '201':
+          description: Stock received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReceiptResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /pharmacy/stock/adjust:
+    post:
+      summary: Adjust stock quantity (shrinkage, damage, count correction)
+      operationId: adjustStock
+      tags: [Stock]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustStockRequest'
+      responses:
+        '200':
+          description: Adjustment recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustmentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    PharmacyPrescription:
+      type: object
+      required: [id, patientId, encounterId, status, items, sentAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, partial, dispensed]
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              drugName:
+                type: string
+              dosage:
+                type: string
+              frequency:
+                type: string
+              duration:
+                type: string
+              quantityToDispense:
+                type: integer
+              quantityDispensed:
+                type: integer
+        sentAt:
+          type: string
+          format: date-time
+
+    PharmacyPrescriptionListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PharmacyPrescription'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    DispenseItem:
+      type: object
+      required: [prescriptionItemId, quantityDispensed]
+      properties:
+        prescriptionItemId:
+          type: string
+          format: uuid
+        quantityDispensed:
+          type: integer
+          minimum: 1
+        batchId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+
+    CreateDispenseRequest:
+      type: object
+      required: [prescriptionId, items]
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/DispenseItem'
+
+    Dispense:
+      type: object
+      required: [id, prescriptionId, items, dispensedAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DispenseItem'
+        dispensedAt:
+          type: string
+          format: date-time
+        dispensedBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    StockItem:
+      type: object
+      required: [id, name, sku, category, unit, stockOnHand, reorderLevel, expiryStatus, tenantId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        stockOnHand:
+          type: number
+        reorderLevel:
+          type: number
+        expiryStatus:
+          type: string
+          enum: [ok, expiring_soon, expired]
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    StockListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateStockItemRequest:
+      type: object
+      required: [name, sku, category, unit, reorderLevel]
+      properties:
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+          minimum: 0
+
+    UpdateStockItemRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+
+    StockReceiptItem:
+      type: object
+      required: [stockItemId, quantity, batchNumber, expiryDate, unitCost]
+      properties:
+        stockItemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          minimum: 0.01
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        unitCost:
+          type: number
+          minimum: 0
+        supplierId:
+          type: string
+          format: uuid
+
+    ReceiveStockRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StockReceiptItem'
+
+    StockReceiptResponse:
+      type: object
+      required: [itemsReceived]
+      properties:
+        itemsReceived:
+          type: integer
+
+    AdjustStockRequest:
+      type: object
+      required: [stockItemId, quantity, reason]
+      properties:
+        stockItemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          description: Positive to add, negative to subtract
+        reason:
+          type: string
+        notes:
+          type: string
+
+    StockAdjustmentResponse:
+      type: object
+      required: [stockItemId, previousQuantity, newQuantity, adjustedBy]
+      properties:
+        stockItemId:
+          type: string
+          format: uuid
+        previousQuantity:
+          type: number
+        newQuantity:
+          type: number
+        adjustedBy:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Cannot process in current state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

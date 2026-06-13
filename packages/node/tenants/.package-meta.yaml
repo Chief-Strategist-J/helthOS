@@ -1,0 +1,11 @@
+name: node/tenants
+version: 1.0.0
+stage: 0
+owned_contracts:
+  - packages/node/tenants/contracts/openapi/v1.yaml
+owned_db: postgres/healthos_tenants
+owned_events:
+  - tenant.activated
+  - tenant.suspended
+  - license.issued
+coupling_violations: 0

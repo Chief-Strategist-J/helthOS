@@ -1,0 +1,645 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Inventory API
+  version: 1.0.0
+  description: General inventory management — items, movements, batches, and purchase requests
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /inventory/items:
+    get:
+      summary: List inventory items
+      operationId: listInventoryItems
+      tags: [Inventory Items]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: location
+          in: query
+          schema:
+            type: string
+        - name: lowStock
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated inventory item list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItemListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create an inventory item
+      operationId: createInventoryItem
+      tags: [Inventory Items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInventoryItemRequest'
+      responses:
+        '201':
+          description: Inventory item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /inventory/items/{id}:
+    get:
+      summary: Get inventory item with recent movements and batch info
+      operationId: getInventoryItem
+      tags: [Inventory Items]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Full inventory item record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItemDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      summary: Update inventory item metadata
+      operationId: updateInventoryItem
+      tags: [Inventory Items]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInventoryItemRequest'
+      responses:
+        '200':
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /inventory/movements:
+    get:
+      summary: List inventory movements
+      operationId: listInventoryMovements
+      tags: [Movements]
+      parameters:
+        - name: itemId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [receive, dispense, transfer, adjust, waste]
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: location
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated movement list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Record an inventory movement
+      operationId: createInventoryMovement
+      tags: [Movements]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMovementRequest'
+      responses:
+        '201':
+          description: Movement recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movement'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /inventory/low-stock:
+    get:
+      summary: List items where stockOnHand is at or below reorderLevel
+      operationId: getLowStockItems
+      tags: [Inventory Items]
+      responses:
+        '200':
+          description: Low stock items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItemListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /inventory/batches:
+    get:
+      summary: List batches
+      operationId: listBatches
+      tags: [Batches]
+      parameters:
+        - name: itemId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: expiryBefore
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated batch list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /inventory/purchase-requests:
+    get:
+      summary: List purchase requests
+      operationId: listPurchaseRequests
+      tags: [Purchase Requests]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, ordered, received]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated purchase request list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create a purchase request
+      operationId: createPurchaseRequest
+      tags: [Purchase Requests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseRequestRequest'
+      responses:
+        '201':
+          description: Purchase request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    InventoryItem:
+      type: object
+      required: [id, name, sku, category, unit, stockOnHand, reorderLevel, tenantId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        stockOnHand:
+          type: number
+        reorderLevel:
+          type: number
+        location:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InventoryItemDetail:
+      allOf:
+        - $ref: '#/components/schemas/InventoryItem'
+        - type: object
+          properties:
+            recentMovements:
+              type: array
+              items:
+                $ref: '#/components/schemas/Movement'
+            batches:
+              type: array
+              items:
+                $ref: '#/components/schemas/Batch'
+
+    InventoryItemListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateInventoryItemRequest:
+      type: object
+      required: [name, sku, category, unit, reorderLevel]
+      properties:
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+          minimum: 0
+        location:
+          type: string
+        description:
+          type: string
+
+    UpdateInventoryItemRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+        location:
+          type: string
+        description:
+          type: string
+
+    Movement:
+      type: object
+      required: [id, itemId, quantity, type, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+        type:
+          type: string
+          enum: [receive, dispense, transfer, adjust, waste]
+        reason:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+          nullable: true
+        sourceLocation:
+          type: string
+          nullable: true
+        destinationLocation:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    MovementListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Movement'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateMovementRequest:
+      type: object
+      required: [itemId, quantity, type, reason]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+        type:
+          type: string
+          enum: [receive, dispense, transfer, adjust, waste]
+        reason:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        sourceLocation:
+          type: string
+        destinationLocation:
+          type: string
+        notes:
+          type: string
+
+    Batch:
+      type: object
+      required: [id, itemId, batchNumber, quantity, expiryDate, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        batchNumber:
+          type: string
+        quantity:
+          type: number
+        expiryDate:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+
+    BatchListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    PurchaseRequestItem:
+      type: object
+      required: [itemId, quantityRequested]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        quantityRequested:
+          type: number
+          minimum: 0.01
+        notes:
+          type: string
+
+    PurchaseRequest:
+      type: object
+      required: [id, items, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequestItem'
+        status:
+          type: string
+          enum: [pending, approved, rejected, ordered, received]
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PurchaseRequestListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequest'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreatePurchaseRequestRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PurchaseRequestItem'
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Cannot process in current state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

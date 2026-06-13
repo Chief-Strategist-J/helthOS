@@ -1,0 +1,735 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Inventory API
+  description: |
+    General inventory management for consumables, supplies, and equipment.
+    Pharmacy stock is managed by a separate service.
+    All resources are tenant-scoped.
+  version: 1.0.0
+  contact:
+    name: HealthOS Platform Team
+
+servers:
+  - url: http://localhost:3010/api/v1
+    description: Local development
+
+tags:
+  - name: items
+    description: Inventory item catalog management
+  - name: movements
+    description: Stock movement ledger (immutable entries)
+  - name: low-stock
+    description: Low-stock alerts and reports
+  - name: purchase-requests
+    description: Purchase request lifecycle management
+
+paths:
+  /items:
+    get:
+      tags: [items]
+      summary: List inventory items
+      operationId: listItems
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/ItemCategory'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive, discontinued]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of inventory items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [items]
+      summary: Create a new inventory item
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateItemRequest'
+      responses:
+        '201':
+          description: Item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /items/{itemId}:
+    get:
+      tags: [items]
+      summary: Get an inventory item by ID
+      operationId: getItem
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: Inventory item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [items]
+      summary: Update an inventory item
+      operationId: updateItem
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateItemRequest'
+      responses:
+        '200':
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /movements:
+    get:
+      tags: [movements]
+      summary: List stock movements
+      operationId: listMovements
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: itemId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: movementType
+          in: query
+          schema:
+            $ref: '#/components/schemas/MovementType'
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of stock movements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [movements]
+      summary: Record a stock movement
+      operationId: recordMovement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordMovementRequest'
+      responses:
+        '201':
+          description: Movement recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /low-stock:
+    get:
+      tags: [low-stock]
+      summary: Get items at or below reorder level
+      operationId: getLowStockItems
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/ItemCategory'
+      responses:
+        '200':
+          description: List of low-stock items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /purchase-requests:
+    get:
+      tags: [purchase-requests]
+      summary: List purchase requests
+      operationId: listPurchaseRequests
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PurchaseRequestStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of purchase requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestListResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [purchase-requests]
+      summary: Create a purchase request
+      operationId: createPurchaseRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseRequestRequest'
+      responses:
+        '201':
+          description: Purchase request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /purchase-requests/{requestId}:
+    get:
+      tags: [purchase-requests]
+      summary: Get a purchase request by ID
+      operationId: getPurchaseRequest
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Purchase request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [purchase-requests]
+      summary: Update purchase request status
+      operationId: updatePurchaseRequestStatus
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePurchaseRequestStatusRequest'
+      responses:
+        '200':
+          description: Updated purchase request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    TenantId:
+      name: x-tenant-id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Tenant identifier for scoping all resources
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ItemCategory:
+      type: string
+      enum: [consumable, supply, equipment, linen, stationary, other]
+
+    MovementType:
+      type: string
+      enum: [receive, dispense, transfer, adjustment, waste, return]
+
+    PurchaseRequestStatus:
+      type: string
+      enum: [draft, submitted, approved, ordered, received, rejected]
+
+    InventoryItem:
+      type: object
+      required: [id, tenantId, name, category, unit, stockOnHand, reorderLevel, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/ItemCategory'
+        unit:
+          type: string
+        stockOnHand:
+          type: number
+          format: decimal
+        reorderLevel:
+          type: number
+          format: decimal
+        location:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive, discontinued]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    StockMovement:
+      type: object
+      required: [id, tenantId, itemId, quantity, type, performedBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          format: decimal
+          description: Positive = stock in, negative = stock out
+        type:
+          $ref: '#/components/schemas/MovementType'
+        reason:
+          type: string
+          nullable: true
+        sourceLocation:
+          type: string
+          nullable: true
+        destinationLocation:
+          type: string
+          nullable: true
+        referenceId:
+          type: string
+          format: uuid
+          nullable: true
+        referenceType:
+          type: string
+          nullable: true
+        batchId:
+          type: string
+          format: uuid
+          nullable: true
+        performedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PurchaseRequest:
+      type: object
+      required: [id, tenantId, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PurchaseRequestStatus'
+        notes:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequestItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PurchaseRequestItem:
+      type: object
+      required: [id, requestId, itemId, quantityRequested]
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        quantityRequested:
+          type: number
+          format: decimal
+        notes:
+          type: string
+          nullable: true
+
+    CreateItemRequest:
+      type: object
+      required: [tenantId, name, category, unit]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          $ref: '#/components/schemas/ItemCategory'
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+          default: 0
+        location:
+          type: string
+        description:
+          type: string
+
+    UpdateItemRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          $ref: '#/components/schemas/ItemCategory'
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+        location:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, discontinued]
+
+    RecordMovementRequest:
+      type: object
+      required: [tenantId, itemId, quantity, type, performedBy]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          description: Positive = stock in, negative = stock out
+        type:
+          $ref: '#/components/schemas/MovementType'
+        reason:
+          type: string
+        sourceLocation:
+          type: string
+        destinationLocation:
+          type: string
+        referenceId:
+          type: string
+          format: uuid
+        referenceType:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        performedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+
+    CreatePurchaseRequestRequest:
+      type: object
+      required: [tenantId, items]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [itemId, quantityRequested]
+            properties:
+              itemId:
+                type: string
+                format: uuid
+              quantityRequested:
+                type: number
+              notes:
+                type: string
+
+    UpdatePurchaseRequestStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/PurchaseRequestStatus'
+        notes:
+          type: string
+
+    ItemResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InventoryItem'
+
+    ItemListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    MovementResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StockMovement'
+
+    MovementListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PurchaseRequestResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PurchaseRequest'
+
+    PurchaseRequestListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequest'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Resource conflict (e.g. duplicate SKU)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

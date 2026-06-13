@@ -1,0 +1,605 @@
+HealthOS
+MVP Product Requirements Document (PRD)
+Full Build Specification
+Platform scope: Multi-tenant hospital and healthcare management SaaS
+Audience: Product, design, engineering, QA, implementation, and operations
+
+Product name
+HealthOS
+Document type
+MVP PRD / Full build specification
+Primary goal
+Enable hospitals and clinics to run operations, clinical workflows, billing, inventory, and administration in one SaaS platform.
+MVP deployment model
+Multi-tenant SaaS with tenant isolation, role-based access, and subscription licensing.
+Version
+1.0
+
+Contents
+    • 1. Product summary
+    • 2. Problem statement and objectives
+    • 3. Users, roles, and permissions
+    • 4. MVP scope and out-of-scope
+    • 5. Information architecture
+    • 6. Screen-by-screen specification
+    • 7. Backend workflows and processes
+    • 8. Data model and entities
+    • 9. System architecture
+    • 10. APIs and integrations
+    • 11. Subscription, licensing, and tenant administration
+    • 12. Security, audit, and compliance
+    • 13. Non-functional requirements
+    • 14. Analytics and reporting
+    • 15. Delivery assumptions and build order
+
+1. Product summary
+HealthOS is a multi-tenant hospital and healthcare management SaaS designed for clinics, hospitals, and medical centers that need a single system for patient registration, clinical records, appointments, billing, pharmacy, inventory, laboratory requests, reporting, and platform administration.
+The MVP is intentionally operational rather than decorative: it must support real hospital workflows, strong permissions, auditability, subscription control, and license issuance from the platform admin console.
+    • Core tenants: hospital organizations with one or more facilities/branches.
+    • Core users: platform super admin, hospital admin, clinician, receptionist, cashier, pharmacist, lab technician, and inventory officer.
+    • Core product promise: reduce paper workflows, improve data visibility, and centralize billing and records.
+    • Core technical promise: rapid implementation, scalable tenant isolation, and AI-assisted development compatibility.
+    • MVP principle: build only the minimum set of workflows required for daily hospital operations, but design the architecture so modules can be expanded without rewrites.
+2. Problem statement and objectives
+Most hospitals and clinics in the target market still rely on fragmented tools, spreadsheets, WhatsApp, paper files, and manual billing. This creates revenue leakage, missing records, poor inventory visibility, weak audit trails, and limited management oversight.
+HealthOS solves this by consolidating patient, clinical, operational, financial, and administrative workflows into one controlled platform.
+    • Objective 1: give hospitals a single source of truth for patient and encounter data.
+    • Objective 2: provide fast front desk, clinical, pharmacy, laboratory, and billing workflows.
+    • Objective 3: give the platform owner full control of tenants, subscriptions, and license keys.
+    • Objective 4: provide management dashboards for hospitals, branches, users, revenue, and active status.
+    • Objective 5: create a clean API and modular backend so AI coding agents can extend the product safely.
+3. Users, roles, and permissions
+Role
+Typical actions
+Data access
+Admin scope
+Platform Super Admin
+Create hospitals, approve subscriptions, issue license keys, manage tenants, review metrics, deactivate accounts
+All platform data
+Platform-wide
+Hospital Owner / Hospital Admin
+Manage hospital settings, users, departments, services, pricing, reports, and operational policies
+Their tenant only
+Hospital-wide
+Receptionist / Front Desk
+Register patients, book appointments, check in patients, manage queue
+Patients and appointments
+Operational
+Clinician / Doctor / Nurse
+View patient records, write notes, order tests, prescribe medications, discharge
+Assigned patient records
+Clinical
+Cashier / Billing Officer
+Generate invoices, receive payments, issue receipts, manage refunds
+Billing and payment records
+Financial
+Pharmacist
+Dispense prescriptions, manage drug stock, reorder, view prescription queue
+Pharmacy and stock records
+Pharmacy
+Lab Technician
+Receive test orders, record sample status, enter results, release reports
+Lab orders and results
+Laboratory
+Inventory Officer
+Manage stock items, purchase orders, stock movement, low-stock alerts
+Inventory records
+Inventory
+Auditor / Read-only Manager
+View reports and audit logs
+Read-only tenant data
+Read-only
+Permissions must be based on role plus facility plus optional department plus record ownership.
+    • Super admin can see every tenant but should not edit clinical records unless explicitly granted a break-glass privilege.
+    • Hospital admins can manage tenant settings, but cannot see other hospitals.
+    • Clinicians can only access active or assigned patient encounters, except for emergency read access with audit logging.
+    • Every action that modifies data must be logged with user, timestamp, tenant, before/after values, and source IP/device.
+4. MVP scope and out-of-scope
+MVP scope
+    • Multi-tenant hospital onboarding
+    • Role-based access control
+    • Patient registration and search
+    • Appointment booking and queue management
+    • Encounter notes and basic EMR
+    • Diagnosis, prescriptions, and discharge summary
+    • Billing, invoices, receipts, and payment tracking
+    • Pharmacy inventory and dispensing
+    • Basic laboratory ordering and results entry
+    • Stock management and low-stock alerts
+    • Reports and dashboards
+    • Subscription, licensing, and tenant admin console
+Out of scope for MVP
+    • Full telemedicine stack
+    • Insurance claims automation across multiple payers
+    • PACS image storage and advanced radiology viewer
+    • Patient mobile app unless needed for appointment booking later
+    • Complex ERP accounting replacement
+    • Advanced AI diagnosis features
+    • Native offline-first architecture unless later required
+5. Information architecture
+Primary navigation should be role-aware. The same system should present different menus depending on permission set.
+Area
+Menus
+Notes
+Platform Admin
+Dashboard, Tenants, Subscriptions, License Keys, Users, Audit Logs, Reports, Settings
+Global scope
+Hospital Admin
+Dashboard, Patients, Appointments, Encounters, Billing, Pharmacy, Lab, Inventory, Reports, Settings
+Tenant scope
+Receptionist
+Dashboard, Patients, Registration, Appointments, Queue
+Front desk
+Clinician
+Dashboard, My Patients, Encounters, Orders, Prescriptions, Notes
+Clinical
+Cashier
+Dashboard, Invoices, Payments, Refunds, Reports
+Financial
+Pharmacist
+Dashboard, Prescriptions, Stock, Reorders, Suppliers
+Pharmacy
+Lab Technician
+Dashboard, Test Orders, Results, Worklist, Reports
+Lab
+Inventory Officer
+Dashboard, Items, Stock Movements, Purchase Orders, Suppliers
+Supply chain
+6. Screen-by-screen specification
+Each screen definition below includes purpose, primary components, key write-up text, core actions, and backend notes. All screens should use a consistent app shell with top bar, tenant context, notifications, and user profile menu.
+6.1 Authentication - Login
+    • Purpose: authenticate users into the correct tenant and role context.
+    • Fields: email or username, password, optional tenant code for shared login domains.
+    • Screen copy: 'Sign in to HealthOS' and 'Use your assigned credentials to access your hospital workspace.'
+    • Actions: sign in, forgot password, resend invitation.
+    • Validations: required fields, locked account handling, password complexity on reset.
+    • Backend: issue access token, refresh token, tenant context, role claims, and session record.
+6.2 Authentication - Forgot Password / Reset Password
+    • Purpose: allow account recovery without admin intervention.
+    • Fields: email, verification code or reset link, new password, confirm password.
+    • Screen copy: 'We will send a secure reset link to your email.'
+    • Actions: request reset, verify code, submit new password.
+    • Backend: time-limited token, email delivery queue, token invalidation after use.
+6.3 Platform Admin Dashboard
+    • Purpose: show system-wide summary of tenants, active subscriptions, revenue, pending approvals, license usage, and alerts.
+    • Widgets: total hospitals, active hospitals, inactive hospitals, trial accounts, licenses issued, expiring subscriptions, recent signups.
+    • Screen copy: 'Platform control center' and 'Monitor every hospital in one place.'
+    • Actions: drill into tenant profile, activate/deactivate tenant, issue license, export reports.
+    • Backend: aggregate metrics across tenants with caching.
+6.4 Tenant/Hospital List
+    • Purpose: list all hospitals registered on the platform and their state.
+    • Columns: hospital name, code, country, branch count, users count, subscription plan, active status, license status, last login, created date.
+    • Screen copy: 'Registered hospitals' and 'Search by name, code, status, or plan.'
+    • Actions: filter, sort, open tenant profile, suspend, reactivate, assign plan.
+    • Backend: paginated tenant query with role-restricted access.
+6.5 Hospital Profile / Tenant Detail
+    • Purpose: show complete hospital record and controls.
+    • Sections: overview, plan, billing, users, branches, settings, API keys, audit activity.
+    • Screen copy: 'Hospital profile' with status chips for active, suspended, trial, expired.
+    • Actions: edit metadata, update status, assign license, view invoices, view logs.
+    • Backend: tenant profile service with related counts and events.
+6.6 Subscription Management
+    • Purpose: manage plans, renewal dates, billing state, grace periods, and upgrades.
+    • Fields: plan type, billing cycle, start date, end date, auto-renew, invoice status, payment method.
+    • Screen copy: 'Manage plan and billing lifecycle.'
+    • Actions: upgrade, downgrade, renew, suspend for non-payment, grant courtesy extension.
+    • Backend: subscription service with invoice generation and state transitions.
+6.7 License Keys
+    • Purpose: issue unique license keys tied to a tenant, plan, and validity period.
+    • Fields: license key, tenant, issued to, max users, max branches, expiry, status, notes.
+    • Screen copy: 'Issue and revoke license keys.'
+    • Actions: generate key, copy key, revoke key, regenerate, export audit trail.
+    • Backend: signed license record, secure one-way display after creation if desired, usage validation endpoint.
+6.8 User Management
+    • Purpose: create and manage users for each tenant.
+    • Fields: name, email, phone, role, department, branch, status, invitation state.
+    • Screen copy: 'Users and roles' and 'Invite staff to the workspace.'
+    • Actions: invite user, reset password, deactivate user, change role, force logout.
+    • Backend: user provisioning, invitation workflow, RBAC assignments.
+6.9 Hospital Admin Dashboard
+    • Purpose: provide operational visibility for one hospital.
+    • Widgets: patients today, appointments today, outstanding bills, stock alerts, lab pending, admissions, discharged patients.
+    • Screen copy: 'Hospital overview' and 'Your daily operations at a glance.'
+    • Actions: open queues, create patient, book appointment, generate report.
+    • Backend: tenant-scoped dashboard service.
+6.10 Patient Registration
+    • Purpose: register a new patient or find an existing one.
+    • Fields: first name, last name, gender, DOB, phone, email, address, next of kin, emergency contact, ID number, insurance details.
+    • Screen copy: 'Create patient record' and 'Search before creating to avoid duplicates.'
+    • Actions: save patient, merge duplicate (admin only), generate patient ID/MRN.
+    • Backend: duplicate detection, MRN generation, patient master record.
+6.11 Patient Profile
+    • Purpose: central patient record and timeline.
+    • Sections: demographics, visits, diagnoses, medications, lab results, invoices, allergies, documents, notes.
+    • Screen copy: 'Patient profile' and 'Timeline of care.'
+    • Actions: edit demographics, add note, open encounter, view billing history.
+    • Backend: patient aggregate view assembled from multiple services.
+6.12 Appointment Scheduling
+    • Purpose: book, reschedule, cancel, and manage visit queues.
+    • Fields: patient, provider, department, date/time, reason, appointment type, status.
+    • Screen copy: 'Schedule appointment' and 'No-shows can be marked from the schedule view.'
+    • Actions: book, reschedule, cancel, confirm arrival.
+    • Backend: appointment conflict checks, provider availability, queue status updates.
+6.13 Queue Management / Check-in
+    • Purpose: manage live front-desk flow.
+    • Screen copy: 'Today's queue' and 'Call next patient.'
+    • Actions: check in, call next, mark waiting, mark seen, mark no-show, transfer queue.
+    • Backend: real-time status changes with audit trail.
+6.14 Clinical Encounter
+    • Purpose: capture doctor/nurse visit details.
+    • Sections: chief complaint, vitals, examination, diagnosis, treatment plan, notes, follow-up.
+    • Screen copy: 'Clinical encounter' and 'Save as draft before signing.'
+    • Actions: save note, finalize, add diagnosis, prescribe, order lab tests, discharge.
+    • Backend: encounter versioning, sign-off, clinical audit.
+6.15 Prescriptions
+    • Purpose: create and manage medication orders.
+    • Fields: drug, dosage, frequency, duration, instructions, refill count, substitution allowed.
+    • Screen copy: 'Prescribe medication' and 'Check stock before dispensing.'
+    • Actions: add medication, cancel prescription, send to pharmacy.
+    • Backend: prescription order service integrated with pharmacy inventory.
+6.16 Billing / Invoice Screen
+    • Purpose: build patient charges and invoices.
+    • Fields: service items, quantity, unit price, discounts, tax, total, payment status.
+    • Screen copy: 'Invoice summary' and 'Add billable services.'
+    • Actions: save draft, post invoice, print, email/SMS receipt, refund if allowed.
+    • Backend: invoice, line item, payment allocation, receipt generation.
+6.17 Payment Collection
+    • Purpose: accept cash, transfer, POS, wallet, or other enabled methods.
+    • Fields: payment method, reference, amount, received by, notes.
+    • Screen copy: 'Record payment' and 'Balance due.'
+    • Actions: post payment, partial payment, reverse payment with authorization.
+    • Backend: payment ledger and reconciliation hooks.
+6.18 Pharmacy Dashboard
+    • Purpose: show pending prescriptions, low-stock items, and dispensing queues.
+    • Screen copy: 'Pharmacy worklist' and 'Dispense medications safely.'
+    • Actions: dispense, mark partial fill, reject due to stock, request refill.
+    • Backend: work queue with inventory reservation.
+6.19 Inventory / Stock Management
+    • Purpose: manage medicines, consumables, and supplies.
+    • Fields: item name, SKU, category, unit, stock on hand, reorder level, expiry, batch, location.
+    • Screen copy: 'Inventory control' and 'Track stock movement across locations.'
+    • Actions: receive stock, transfer stock, adjust stock, count stock, create purchase request.
+    • Backend: stock ledger, batch tracking, adjustment reasons.
+6.20 Laboratory Worklist
+    • Purpose: receive and process lab orders.
+    • Fields: patient, test, priority, sample status, order time, result status.
+    • Screen copy: 'Lab worklist' and 'Complete results before release.'
+    • Actions: collect sample, mark processing, enter results, verify, release.
+    • Backend: lab order lifecycle and result versioning.
+6.21 Reports and Analytics
+    • Purpose: management reporting for finance and operations.
+    • Widgets: patient volume, revenue, unpaid invoices, top services, stock usage, branch comparison, user activity.
+    • Screen copy: 'Operational reports' and 'Export in CSV or PDF.'
+    • Actions: filter by date, branch, department, provider, export report.
+    • Backend: reporting warehouse/query layer or optimized aggregate endpoints.
+6.22 Settings
+    • Purpose: manage organization-level configuration.
+    • Sections: company profile, departments, services, taxes, currencies, templates, notification settings, brand settings.
+    • Screen copy: 'System settings' and 'Configure your hospital workspace.'
+    • Actions: save changes, add custom services, set numbering rules, enable modules.
+    • Backend: configuration table with versioned settings.
+7. Backend workflows and processes
+7.1 Tenant onboarding
+    • Platform admin creates a hospital tenant record.
+    • System generates tenant code, default admin account, and trial or paid subscription state.
+    • Hospital admin receives invite email or SMS.
+    • First login forces password set and profile completion.
+    • Tenant settings, branch structure, departments, and services are initialized from templates.
+7.2 Authentication and session management
+    • User submits credentials.
+    • Backend validates identity, tenant state, role state, and subscription eligibility.
+    • Access token and refresh token are issued.
+    • Session record is stored with device/IP metadata.
+    • Logout or forced logout revokes tokens and closes session.
+7.3 Patient registration workflow
+    • User searches existing records using phone, name, MRN, or ID.
+    • If no match or approved new record, user creates patient.
+    • Backend checks duplicate similarity and warns if probable duplicate exists.
+    • MRN is generated according to tenant prefix rule.
+    • Patient profile is created and indexed for future search.
+7.4 Appointment workflow
+    • Receptionist selects provider, date, and time slot.
+    • Backend checks provider availability, schedule rules, and conflicts.
+    • Appointment is created in booked state.
+    • Check-in moves appointment to arrived and adds patient to queue.
+    • Cancel or reschedule retains history and audit log.
+7.5 Clinical encounter workflow
+    • Clinician opens patient record and creates encounter.
+    • Vitals, notes, diagnosis, and plan are saved as draft.
+    • Doctor can add orders for lab or pharmacy.
+    • When finalized, encounter is locked except by privileged amendment workflow.
+    • Discharge summary can be generated from encounter data.
+7.6 Prescription to pharmacy workflow
+    • Clinician submits prescription order.
+    • Pharmacy worklist receives order.
+    • Pharmacist reviews stock, dosage, and issue history.
+    • Medication is dispensed partially or fully.
+    • Inventory is decremented by batch/lot, and dispensing event is logged.
+7.7 Billing workflow
+    • Billable items are added from consultation, lab, pharmacy, room, procedure, or manual item entry.
+    • Invoice is generated in draft or posted state.
+    • Payment is received through supported method.
+    • Receipt is generated and linked to invoice.
+    • Outstanding balance remains visible for credit control.
+7.8 Inventory workflow
+    • Item receipt is created from purchase order or manual stock-in.
+    • Batch, expiry, quantity, unit cost, and location are recorded.
+    • Stock adjustments require reason codes and authorization rules.
+    • Stock transfer between locations creates source and destination ledger entries.
+    • Low-stock alerts trigger notifications and reorder suggestions.
+7.9 Lab workflow
+    • Lab order appears in worklist.
+    • Sample status moves through collected, received, processing, verified, and released.
+    • Results are entered against configured reference ranges.
+    • Supervisor may verify before release.
+    • Released results become visible in patient timeline.
+7.10 Admin licensing workflow
+    • Platform admin selects tenant and plan.
+    • System calculates allowed users, branches, and validity period.
+    • License key is generated and stored securely.
+    • Tenant status becomes active only when subscription and license rules are satisfied.
+    • Key revocation immediately blocks or limits tenant access according to policy.
+8. Data model and entities
+The data model must be modular and tenant-aware. Every business entity must include tenant_id unless it is a platform-level entity.
+Entity
+Purpose
+Key fields
+Relationships
+Notes
+Tenant/Hospital
+Hospital account
+id, name, code, status, plan, license, contacts
+Has many branches, users, subscriptions
+Platform-level
+Branch/Facility
+Physical location
+id, tenant_id, name, address, status
+Belongs to tenant, has departments
+Optional but supported
+User
+System account
+id, tenant_id, name, email, role, status
+Belongs to tenant, assigned to branch/department
+RBAC
+Patient
+Master patient record
+id, tenant_id, mrn, demographics, contacts
+Has many encounters, invoices, results
+Duplicate detection required
+Appointment
+Scheduled visit
+id, patient_id, provider_id, schedule, status
+Belongs to patient and provider
+Queue-linked
+Encounter
+Clinical visit
+id, patient_id, provider_id, notes, diagnosis, status
+Has prescriptions, orders
+Versioned
+Prescription
+Medication order
+id, encounter_id, status, items
+Linked to pharmacy dispensing
+Inventory decrement on dispense
+Invoice
+Billing record
+id, patient_id, status, total, balance
+Has items, payments
+Financial ledger
+Payment
+Money received
+id, invoice_id, method, amount, reference
+Applies to invoice
+Supports partials
+Inventory Item
+Stock item
+id, sku, name, category, reorder_level
+Has stock movements, batches
+Batch/expiry aware
+Stock Movement
+Ledger entry
+id, item_id, qty, type, reason, location
+Belongs to item
+Immutable ledger
+Lab Order
+Diagnostic request
+id, patient_id, test, status, priority
+Has result values
+Result workflow
+Subscription
+Billing lifecycle
+id, tenant_id, plan, start, end, status
+Belongs to tenant
+Lifecycle state machine
+License Key
+Access control
+id, tenant_id, key_hash, expiry, status
+Belongs to tenant
+Plain key shown once or never
+Audit Log
+Non-repudiation
+id, tenant_id, actor, action, entity, before/after
+Belongs to actor and entity
+Append-only
+9. System architecture
+HealthOS should be built as a modular monolith for the MVP unless the engineering team already has microservice maturity. The architecture should remain service-ready, but the first release should prioritize speed, consistency, and lower operational burden.
+    • Recommended frontend: web app built with a component library, responsive design, and role-aware route guards.
+    • Recommended backend: REST or JSON API with modular domain boundaries for auth, tenants, patients, clinical, billing, pharmacy, lab, and reporting.
+    • Recommended database: PostgreSQL as the primary transactional database.
+    • Recommended cache/session layer: Redis for sessions, queues, rate limits, and hot dashboards.
+    • Recommended object storage: S3-compatible storage for documents, PDFs, and scanned files.
+    • Recommended async layer: background jobs for email/SMS, report generation, invoice PDFs, and notifications.
+    • Recommended observability: structured logs, metrics, traces, and alerting.
+    • Recommended deployment: containerized app behind load balancer with separate environments for dev, staging, and production.
+Layer
+Choice
+Reason
+UI
+Responsive web app
+Fastest delivery for hospital staff on desktop and tablets.
+API
+REST/JSON
+Easy integration and AI-assisted development.
+Database
+PostgreSQL
+Strong relational integrity for hospital workflows.
+Cache/Queue
+Redis
+Session, rate limit, and job handling.
+Files
+Object storage
+Store uploads, scans, reports, and exports.
+Auth
+JWT/session hybrid
+Supports web sessions and future APIs.
+Search
+Postgres search or search index later
+MVP can start simple.
+10. APIs and integrations
+The API should be versioned from the start. All tenant-scoped routes must enforce tenant isolation at the service and query layers.
+Area
+Example endpoints
+Notes
+Auth
+Auth
+/auth/login, /auth/logout, /auth/refresh, /auth/reset-password
+Session and token flows
+Public then token
+Tenants
+/admin/tenants, /admin/tenants/{id}, /admin/tenants/{id}/activate
+Platform admin only
+Super admin
+Users
+/users, /users/{id}, /users/invite
+Role-based user management
+Tenant admin
+Patients
+/patients, /patients/{id}, /patients/{id}/timeline
+Master patient records
+Tenant scoped
+Appointments
+/appointments, /appointments/{id}/check-in
+Scheduling and queue
+Front desk / clinical
+Encounters
+/encounters, /encounters/{id}/finalize
+Clinical notes and orders
+Clinical role
+Billing
+/invoices, /payments, /refunds
+Payments and receivables
+Billing role
+Pharmacy
+/prescriptions, /dispenses, /stock/items
+Medication workflow
+Pharmacy role
+Lab
+/lab-orders, /lab-results
+Diagnostics workflow
+Lab role
+Reports
+/reports/summary, /reports/revenue, /reports/stock
+Aggregates
+Scoped by role
+    • Integration adapters should be isolated behind service interfaces so payment providers, SMS gateways, email services, and future insurance APIs can be swapped without core rewrite.
+    • Every external integration should use retry logic, idempotency keys, and audit correlation IDs.
+    • Initial external integrations can be limited to email, SMS, PDF generation, and optional payment collection channels.
+11. Subscription, licensing, and tenant administration
+The platform admin console is a core product surface, not a secondary tool. It must allow the operator to manage every hospital registered on the platform and confirm their operational and billing status.
+Admin capability
+What it must do
+Required data
+Outcome
+Hospital approval
+Approve new hospital registrations and verify submitted details
+Legal name, address, contacts, plan, docs
+Tenant becomes active or pending
+User count control
+Confirm, override, or cap number of licensed users
+User list, seat limit, plan rules
+Seat enforcement
+Hospital count control
+Track branches and facility limits
+Branch count, plan allowances
+Limit enforcement
+Subscription management
+Create trial, paid, suspended, expired, and renewal states
+Start/end dates, invoice state, grace period
+Controlled access
+License key issuance
+Generate, display, revoke, and renew keys
+Tenant, plan, expiry, limits
+Access validation
+Activity monitoring
+See active/inactive hospitals and recent logins
+Tenant status, last login, session state
+Operational visibility
+Billing administration
+Mark payments, send reminders, issue invoices
+Invoice records, payments, arrears
+Revenue control
+Tenant suspension
+Disable access for non-payment or policy breach
+Reason code, notes, effective date
+Service restriction
+    • License keys should be tied to tenant, plan, max users, max branches, and expiry date.
+    • A license can be active, expired, revoked, or pending issuance.
+    • Tenant status should reflect both subscription and license validity; a paid-but-unlicensed tenant should not gain full access.
+    • Admin dashboards should always expose counts for total hospitals, active hospitals, suspended hospitals, expired accounts, trial accounts, and licenses due to expire.
+    • Admin actions that change access should require confirmation and generate audit events.
+12. Security, audit, and compliance
+    • Encrypt data in transit using TLS.
+    • Encrypt sensitive data at rest where supported by the platform.
+    • Hash passwords using a modern adaptive algorithm.
+    • Support MFA for platform admin accounts at minimum.
+    • Record audit logs for all create, update, delete, login, logout, permission, billing, and license events.
+    • Implement tenant isolation at query, service, and UI levels.
+    • Mask or minimize personally identifiable information in non-essential views.
+    • Support soft delete only where appropriate and never for core financial or audit records.
+    • Provide export logs for administration and compliance review.
+    • Use role-based access plus record-level checks for protected clinical data.
+13. Non-functional requirements
+    • Performance: common screens should load quickly enough for front-desk usage during peak clinic hours.
+    • Availability: production must be designed for high uptime with backups and recovery procedures.
+    • Scalability: one tenant should not impact another tenant's performance.
+    • Maintainability: code must be modular and testable by domain.
+    • Usability: the interface must work for non-technical hospital staff.
+    • Auditability: every critical action must be traceable.
+    • Localization: support local currency, date/time formatting, and future language expansion.
+    • Data retention: define retention rules for clinical and financial records.
+14. Analytics and reporting
+    • Tenant count and growth by day/week/month
+    • Active versus inactive hospitals
+    • Plan distribution and renewal risk
+    • User adoption by role
+    • Patient registrations, visits, and repeat visit rates
+    • Revenue by branch, department, provider, and service
+    • Outstanding invoices and collection aging
+    • Stock movement, wastage, and low-stock items
+    • Lab turnaround time
+    • Audit event volume and suspicious admin activity
+15. Delivery assumptions and build order
+Recommended build order for an AI-assisted engineering workflow:
+    • Phase 1: authentication, tenant model, roles, admin dashboard, and license control
+    • Phase 2: patient registration, search, profile, appointments, and queue
+    • Phase 3: clinical encounters, prescriptions, billing, and receipts
+    • Phase 4: pharmacy inventory, lab workflow, and stock movement
+    • Phase 5: reporting, audit, notifications, and hardening
+Acceptance principle: a hospital should be able to onboard, register patients, create encounters, bill, receive payment, dispense medication, and view basic reports without manual database intervention.
+Appendix A. MVP acceptance checklist
+    • Platform admin can create, activate, suspend, and reactivate hospitals.
+    • Platform admin can see total users, total hospitals, active hospitals, inactive hospitals, and license status.
+    • Platform admin can issue and revoke license keys.
+    • Hospital admin can manage users, departments, services, and settings.
+    • Receptionist can register a patient and book an appointment.
+    • Clinician can open a patient profile, create an encounter, prescribe medication, and order a lab test.
+    • Cashier can generate invoice and record payment.
+    • Pharmacy can dispense medication and reduce stock.
+    • Lab can enter and release results.
+    • Audit logs capture all critical actions.
+Appendix B. Key implementation rules
+    • Do not hardcode tenant data in the UI.
+    • Do not allow cross-tenant access through direct URLs.
+    • Do not allow final financial or audit records to be silently edited.
+    • Do not hide subscription status from platform admin.
+    • Do not ship a screen without defining its backend action and permission boundary.

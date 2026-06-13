@@ -1,0 +1,5 @@
+name: node/inventory
+stage: 0
+owned_db: postgres/healthos_inventory
+owned_events:
+  - stock.low-alert

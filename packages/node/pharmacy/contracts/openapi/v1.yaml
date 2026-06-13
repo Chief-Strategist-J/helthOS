@@ -1,0 +1,672 @@
+openapi: "3.0.3"
+info:
+  title: HealthOS Pharmacy API
+  version: "1.0.0"
+  description: >
+    Pharmacy service API for prescription dispensing queue, stock management,
+    and batch/expiry tracking.
+
+servers:
+  - url: http://localhost:3008/api/v1
+    description: Local development
+
+tags:
+  - name: dispensing
+    description: Prescription dispensing queue and dispense operations
+  - name: stock
+    description: Stock item management, batch receiving, and adjustments
+
+paths:
+  /dispensing/queue:
+    get:
+      summary: Get prescription dispensing queue
+      operationId: getDispensingQueue
+      tags: [dispensing]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, in_progress, dispensed, cancelled]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Dispensing queue items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PrescriptionQueueItem"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /dispensing/dispense/{prescriptionId}:
+    post:
+      summary: Dispense a prescription
+      operationId: dispensePrescription
+      tags: [dispensing]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: prescriptionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispenseRequest"
+      responses:
+        "201":
+          description: Dispense created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispense"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /dispensing/dispenses/{dispenseId}:
+    get:
+      summary: Get a dispense record
+      operationId: getDispense
+      tags: [dispensing]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: dispenseId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Dispense record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispense"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /stock:
+    get:
+      summary: List stock items
+      operationId: listStock
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: category
+          schema:
+            type: string
+            enum: [drug, consumable, supply, equipment]
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of stock items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StockItem"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+
+    post:
+      summary: Create a stock item
+      operationId: createStockItem
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStockItemRequest"
+      responses:
+        "201":
+          description: Stock item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+
+  /stock/low:
+    get:
+      summary: Get low stock items (stock_on_hand <= reorder_level)
+      operationId: getLowStock
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Low stock items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StockItem"
+
+  /stock/{stockItemId}:
+    get:
+      summary: Get a stock item
+      operationId: getStockItem
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: stockItemId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Stock item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      summary: Update a stock item
+      operationId: updateStockItem
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: stockItemId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStockItemRequest"
+      responses:
+        "200":
+          description: Updated stock item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+
+  /stock/{stockItemId}/receive:
+    post:
+      summary: Receive stock (create a batch)
+      operationId: receiveStock
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: stockItemId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiveStockRequest"
+      responses:
+        "201":
+          description: Batch received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatch"
+
+  /stock/{stockItemId}/adjust:
+    post:
+      summary: Adjust stock quantity
+      operationId: adjustStock
+      tags: [stock]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: stockItemId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustStockRequest"
+      responses:
+        "200":
+          description: Stock adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+
+components:
+  schemas:
+    PrescriptionQueueItem:
+      type: object
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        patientMrn:
+          type: string
+        patientName:
+          type: string
+        encounterId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+
+    Dispense:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        dispensedBy:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [full, partial]
+        notes:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispenseItem"
+        createdAt:
+          type: string
+          format: date-time
+
+    DispenseItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dispenseId:
+          type: string
+          format: uuid
+        prescriptionItemId:
+          type: string
+          format: uuid
+        drugName:
+          type: string
+        quantityDispensed:
+          type: number
+        batchId:
+          type: string
+          format: uuid
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        notes:
+          type: string
+
+    DispenseRequest:
+      type: object
+      required: [items, dispensedBy]
+      properties:
+        dispensedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        status:
+          type: string
+          enum: [full, partial]
+          default: full
+        items:
+          type: array
+          items:
+            type: object
+            required: [prescriptionItemId, drugName, quantityDispensed]
+            properties:
+              prescriptionItemId:
+                type: string
+                format: uuid
+              drugName:
+                type: string
+              quantityDispensed:
+                type: number
+              batchId:
+                type: string
+                format: uuid
+              notes:
+                type: string
+
+    StockItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        genericName:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+          enum: [drug, consumable, supply, equipment]
+        unit:
+          type: string
+        stockOnHand:
+          type: number
+        reorderLevel:
+          type: number
+        location:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    StockBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stockItemId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        quantity:
+          type: number
+        unitCost:
+          type: number
+        supplierId:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateStockItemRequest:
+      type: object
+      required: [name, category, unit]
+      properties:
+        name:
+          type: string
+        genericName:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+          enum: [drug, consumable, supply, equipment]
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+        location:
+          type: string
+        description:
+          type: string
+
+    UpdateStockItemRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        genericName:
+          type: string
+        category:
+          type: string
+          enum: [drug, consumable, supply, equipment]
+        unit:
+          type: string
+        reorderLevel:
+          type: number
+        location:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+
+    ReceiveStockRequest:
+      type: object
+      required: [quantity]
+      properties:
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        quantity:
+          type: number
+        unitCost:
+          type: number
+        supplierId:
+          type: string
+          format: uuid
+
+    AdjustStockRequest:
+      type: object
+      required: [quantity, reason]
+      properties:
+        quantity:
+          type: number
+          description: Delta to apply (positive = add, negative = subtract)
+        reason:
+          type: string
+          enum: [damage, expiry, count_correction, theft, return, other]
+        notes:
+          type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string

@@ -1,0 +1,6 @@
+name: node/billing
+stage: 0
+owned_db: postgres/healthos_billing
+owned_events:
+  - invoice.posted
+  - payment.received

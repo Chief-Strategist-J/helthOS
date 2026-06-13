@@ -1,0 +1,480 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Patients API
+  version: 1.0.0
+  description: Patient registration, demographics, and medical timeline
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /patients:
+    get:
+      summary: Search and list patients
+      operationId: listPatients
+      tags: [Patients]
+      parameters:
+        - name: name
+          in: query
+          schema:
+            type: string
+        - name: phone
+          in: query
+          schema:
+            type: string
+        - name: mrn
+          in: query
+          schema:
+            type: string
+        - name: dob
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: email
+          in: query
+          schema:
+            type: string
+            format: email
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated patient list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Register a new patient
+      operationId: createPatient
+      tags: [Patients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePatientRequest'
+      responses:
+        '201':
+          description: Patient created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /patients/check-duplicate:
+    post:
+      summary: Check for possible duplicate patient records
+      operationId: checkDuplicate
+      tags: [Patients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckDuplicateRequest'
+      responses:
+        '200':
+          description: Duplicate check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckDuplicateResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /patients/{id}:
+    get:
+      summary: Get full patient record
+      operationId: getPatient
+      tags: [Patients]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Full patient record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      summary: Update patient demographics
+      operationId: updatePatient
+      tags: [Patients]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePatientRequest'
+      responses:
+        '200':
+          description: Updated patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /patients/{id}/timeline:
+    get:
+      summary: Get chronological patient timeline
+      operationId: getPatientTimeline
+      tags: [Patients]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Chronological timeline of all clinical and billing events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    PatientSummary:
+      type: object
+      required: [id, mrn, firstName, lastName, dob, gender, phone, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mrn:
+          type: string
+          description: Medical Record Number
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dob:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [male, female, other, prefer_not_to_say]
+        phone:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, deceased]
+
+    PatientDetail:
+      allOf:
+        - $ref: '#/components/schemas/PatientSummary'
+        - type: object
+          properties:
+            email:
+              type: string
+              format: email
+              nullable: true
+            address:
+              $ref: '#/components/schemas/Address'
+            bloodGroup:
+              type: string
+              nullable: true
+            allergies:
+              type: array
+              items:
+                type: string
+            emergencyContact:
+              $ref: '#/components/schemas/EmergencyContact'
+            insurance:
+              $ref: '#/components/schemas/InsuranceInfo'
+            tenantId:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    PatientListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatientSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreatePatientRequest:
+      type: object
+      required: [firstName, lastName, dob, gender, phone]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dob:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [male, female, other, prefer_not_to_say]
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        address:
+          $ref: '#/components/schemas/Address'
+        bloodGroup:
+          type: string
+        allergies:
+          type: array
+          items:
+            type: string
+        emergencyContact:
+          $ref: '#/components/schemas/EmergencyContact'
+        insurance:
+          $ref: '#/components/schemas/InsuranceInfo'
+
+    UpdatePatientRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dob:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [male, female, other, prefer_not_to_say]
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        address:
+          $ref: '#/components/schemas/Address'
+        bloodGroup:
+          type: string
+        allergies:
+          type: array
+          items:
+            type: string
+        emergencyContact:
+          $ref: '#/components/schemas/EmergencyContact'
+        insurance:
+          $ref: '#/components/schemas/InsuranceInfo'
+
+    CheckDuplicateRequest:
+      type: object
+      required: [firstName, lastName, dob, phone]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dob:
+          type: string
+          format: date
+        phone:
+          type: string
+
+    CheckDuplicateResponse:
+      type: object
+      required: [possibleDuplicates]
+      properties:
+        possibleDuplicates:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatientSummary'
+
+    TimelineEvent:
+      type: object
+      required: [type, date, summary, id]
+      properties:
+        type:
+          type: string
+          enum: [visit, diagnosis, prescription, invoice, lab_result]
+        date:
+          type: string
+          format: date-time
+        summary:
+          type: string
+        id:
+          type: string
+          format: uuid
+
+    TimelineResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEvent'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Address:
+      type: object
+      properties:
+        line1:
+          type: string
+        line2:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        postalCode:
+          type: string
+        country:
+          type: string
+
+    EmergencyContact:
+      type: object
+      properties:
+        name:
+          type: string
+        relationship:
+          type: string
+        phone:
+          type: string
+
+    InsuranceInfo:
+      type: object
+      properties:
+        provider:
+          type: string
+        policyNumber:
+          type: string
+        groupNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Duplicate resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

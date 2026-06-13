@@ -1,0 +1,44 @@
+errors:
+  # Auth
+  AUTH_INVALID_CREDENTIALS: { code: AUTH_001, httpStatus: 401, message: Invalid email or password }
+  AUTH_TOKEN_EXPIRED: { code: AUTH_002, httpStatus: 401, message: Session has expired }
+  AUTH_TOKEN_INVALID: { code: AUTH_003, httpStatus: 401, message: Invalid or malformed token }
+  AUTH_ACCOUNT_LOCKED: { code: AUTH_004, httpStatus: 403, message: Account is locked }
+  AUTH_ACCOUNT_INACTIVE: { code: AUTH_005, httpStatus: 403, message: Account is inactive }
+  AUTH_RESET_TOKEN_INVALID: { code: AUTH_006, httpStatus: 400, message: Reset token is invalid or expired }
+  # Tenant
+  TENANT_NOT_FOUND: { code: TNT_001, httpStatus: 404, message: Hospital not found }
+  TENANT_SUSPENDED: { code: TNT_002, httpStatus: 403, message: Hospital account is suspended }
+  TENANT_LICENSE_EXPIRED: { code: TNT_003, httpStatus: 403, message: License has expired }
+  TENANT_SEAT_LIMIT_EXCEEDED: { code: TNT_004, httpStatus: 403, message: User seat limit reached }
+  TENANT_ALREADY_EXISTS: { code: TNT_005, httpStatus: 409, message: Hospital code already in use }
+  # Patient
+  PATIENT_NOT_FOUND: { code: PAT_001, httpStatus: 404, message: Patient record not found }
+  PATIENT_DUPLICATE_DETECTED: { code: PAT_002, httpStatus: 409, message: Possible duplicate patient detected }
+  # Appointment
+  APPOINTMENT_NOT_FOUND: { code: APT_001, httpStatus: 404, message: Appointment not found }
+  APPOINTMENT_CONFLICT: { code: APT_002, httpStatus: 409, message: Provider has a conflicting appointment }
+  APPOINTMENT_CANNOT_CANCEL: { code: APT_003, httpStatus: 422, message: Appointment cannot be cancelled in current state }
+  # Clinical
+  ENCOUNTER_NOT_FOUND: { code: CLN_001, httpStatus: 404, message: Encounter not found }
+  ENCOUNTER_ALREADY_FINALIZED: { code: CLN_002, httpStatus: 422, message: Encounter is finalized and cannot be edited }
+  PRESCRIPTION_NOT_FOUND: { code: CLN_003, httpStatus: 404, message: Prescription not found }
+  # Billing
+  INVOICE_NOT_FOUND: { code: BIL_001, httpStatus: 404, message: Invoice not found }
+  INVOICE_ALREADY_PAID: { code: BIL_002, httpStatus: 422, message: Invoice is already fully paid }
+  INVOICE_CANNOT_EDIT: { code: BIL_003, httpStatus: 422, message: Posted invoice cannot be edited }
+  PAYMENT_NOT_FOUND: { code: BIL_004, httpStatus: 404, message: Payment not found }
+  # Pharmacy
+  STOCK_INSUFFICIENT: { code: PHR_001, httpStatus: 422, message: Insufficient stock for dispensing }
+  STOCK_ITEM_NOT_FOUND: { code: PHR_002, httpStatus: 404, message: Stock item not found }
+  PRESCRIPTION_ALREADY_DISPENSED: { code: PHR_003, httpStatus: 422, message: Prescription already fully dispensed }
+  # Lab
+  LAB_ORDER_NOT_FOUND: { code: LAB_001, httpStatus: 404, message: Lab order not found }
+  LAB_RESULT_NOT_VERIFIED: { code: LAB_002, httpStatus: 422, message: Result must be verified before release }
+  # Inventory
+  INVENTORY_ITEM_NOT_FOUND: { code: INV_001, httpStatus: 404, message: Inventory item not found }
+  # General
+  VALIDATION_ERROR: { code: GEN_001, httpStatus: 400, message: Validation failed }
+  NOT_FOUND: { code: GEN_002, httpStatus: 404, message: Resource not found }
+  FORBIDDEN: { code: GEN_003, httpStatus: 403, message: Access denied }
+  INTERNAL_ERROR: { code: GEN_004, httpStatus: 500, message: Internal server error }

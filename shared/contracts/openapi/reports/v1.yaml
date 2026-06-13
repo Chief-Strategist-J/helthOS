@@ -1,0 +1,575 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Reports API
+  version: 1.0.0
+  description: Operational and financial reporting, audit logs, and platform-level analytics
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /reports/summary:
+    get:
+      summary: Get dashboard summary metrics
+      operationId: getSummary
+      tags: [Reports]
+      responses:
+        '200':
+          description: Summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/revenue:
+    get:
+      summary: Revenue report with daily or weekly breakdown
+      operationId: getRevenueReport
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: branchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: providerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Revenue breakdown
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/patients:
+    get:
+      summary: Patient statistics report
+      operationId: getPatientReport
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Patient statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/appointments:
+    get:
+      summary: Appointment statistics report
+      operationId: getAppointmentReport
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Appointment statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/stock:
+    get:
+      summary: Stock and inventory report
+      operationId: getStockReport
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Stock statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/lab:
+    get:
+      summary: Laboratory throughput report
+      operationId: getLabReport
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Lab statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/audit:
+    get:
+      summary: Paginated audit event log
+      operationId: getAuditLog
+      tags: [Reports]
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: actorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+      responses:
+        '200':
+          description: Paginated audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /reports/tenants:
+    get:
+      summary: Platform-admin tenant overview (super_admin only)
+      operationId: getTenantReport
+      tags: [Reports]
+      responses:
+        '200':
+          description: Platform-level tenant statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    SummaryReport:
+      type: object
+      required: [totalPatients, todayPatients, todayAppointments, pendingInvoices, totalRevenue, lowStockItems, pendingLabOrders]
+      properties:
+        totalPatients:
+          type: integer
+        todayPatients:
+          type: integer
+        todayAppointments:
+          type: integer
+        pendingInvoices:
+          type: integer
+        totalRevenue:
+          type: number
+          description: Total revenue for current month
+        lowStockItems:
+          type: integer
+        pendingLabOrders:
+          type: integer
+
+    RevenuePeriod:
+      type: object
+      required: [date, invoiced, collected]
+      properties:
+        date:
+          type: string
+          format: date
+        invoiced:
+          type: number
+        collected:
+          type: number
+
+    RevenueReport:
+      type: object
+      required: [startDate, endDate, totalInvoiced, totalCollected, breakdown]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        totalInvoiced:
+          type: number
+        totalCollected:
+          type: number
+        breakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenuePeriod'
+
+    AgeGroupCount:
+      type: object
+      required: [ageGroup, count]
+      properties:
+        ageGroup:
+          type: string
+          example: 18-35
+        count:
+          type: integer
+
+    PatientReport:
+      type: object
+      required: [startDate, endDate, newPatients, returning, totalVisits, byGender, byAgeGroup]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        newPatients:
+          type: integer
+        returning:
+          type: integer
+        totalVisits:
+          type: integer
+        byGender:
+          type: object
+          properties:
+            male:
+              type: integer
+            female:
+              type: integer
+            other:
+              type: integer
+        byAgeGroup:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgeGroupCount'
+
+    DepartmentCount:
+      type: object
+      required: [departmentId, departmentName, count]
+      properties:
+        departmentId:
+          type: string
+          format: uuid
+        departmentName:
+          type: string
+        count:
+          type: integer
+
+    AppointmentReport:
+      type: object
+      required: [startDate, endDate, total, byStatus, byDepartment, noShowRate]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        total:
+          type: integer
+        byStatus:
+          type: object
+          properties:
+            scheduled:
+              type: integer
+            completed:
+              type: integer
+            cancelled:
+              type: integer
+            no_show:
+              type: integer
+        byDepartment:
+          type: array
+          items:
+            $ref: '#/components/schemas/DepartmentCount'
+        noShowRate:
+          type: number
+          description: Percentage 0-100
+
+    StockUsageItem:
+      type: object
+      required: [itemId, itemName, quantityUsed]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        quantityUsed:
+          type: number
+
+    StockReport:
+      type: object
+      required: [startDate, endDate, topUsed, lowStock, expired, totalValue]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        topUsed:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockUsageItem'
+        lowStock:
+          type: integer
+        expired:
+          type: integer
+        totalValue:
+          type: number
+
+    LabReport:
+      type: object
+      required: [startDate, endDate, ordered, completed, pending, avgTurnaroundHours]
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        ordered:
+          type: integer
+        completed:
+          type: integer
+        pending:
+          type: integer
+        avgTurnaroundHours:
+          type: number
+
+    AuditEvent:
+      type: object
+      required: [id, actorId, entity, entityId, action, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        actorName:
+          type: string
+          nullable: true
+        entity:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        changes:
+          type: object
+          additionalProperties: true
+          nullable: true
+        ipAddress:
+          type: string
+          nullable: true
+        occurredAt:
+          type: string
+          format: date-time
+
+    AuditLogResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    TenantReport:
+      type: object
+      required: [totalHospitals, active, suspended, trial, expiringSoon]
+      properties:
+        totalHospitals:
+          type: integer
+        active:
+          type: integer
+        suspended:
+          type: integer
+        trial:
+          type: integer
+        expiringSoon:
+          type: integer
+          description: Licenses expiring within 30 days
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Access denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

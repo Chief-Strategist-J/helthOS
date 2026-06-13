@@ -1,0 +1,859 @@
+openapi: 3.0.3
+info:
+  title: HealthOS Clinical API
+  description: Clinical encounters, diagnoses, prescriptions, and discharge summaries
+  version: 0.1.0
+  contact:
+    name: HealthOS Engineering
+
+servers:
+  - url: http://localhost:3006/api/v1
+    description: Local development
+
+tags:
+  - name: encounters
+    description: Clinical encounter management
+  - name: diagnoses
+    description: Diagnosis management within encounters
+  - name: prescriptions
+    description: Prescription management
+  - name: icd10
+    description: ICD-10 code lookup
+
+paths:
+  /encounters:
+    get:
+      summary: List encounters
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: patientId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: providerId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, in_progress, finalized, discharged]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Paginated list of encounters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create a new encounter
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEncounterRequest'
+      responses:
+        '201':
+          description: Encounter created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /encounters/{encounterId}:
+    get:
+      summary: Get encounter by ID
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Encounter detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      summary: Update encounter
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEncounterRequest'
+      responses:
+        '200':
+          description: Updated encounter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{encounterId}/finalize:
+    post:
+      summary: Finalize encounter (locks it)
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finalizedBy]
+              properties:
+                finalizedBy:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Encounter finalized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{encounterId}/discharge:
+    post:
+      summary: Discharge encounter
+      tags: [encounters]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dischargeNotes]
+              properties:
+                dischargeNotes:
+                  type: string
+      responses:
+        '200':
+          description: Encounter discharged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncounterResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{encounterId}/diagnoses:
+    get:
+      summary: List diagnoses for encounter
+      tags: [diagnoses]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of diagnoses
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Diagnosis'
+
+    post:
+      summary: Add diagnosis to encounter
+      tags: [diagnoses]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddDiagnosisRequest'
+      responses:
+        '201':
+          description: Diagnosis added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Diagnosis'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{encounterId}/diagnoses/{diagnosisId}:
+    delete:
+      summary: Remove diagnosis from encounter
+      tags: [diagnoses]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: encounterId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: diagnosisId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Diagnosis removed
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /prescriptions:
+    get:
+      summary: List prescriptions
+      tags: [prescriptions]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: encounterId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: patientId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Paginated list of prescriptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionListResponse'
+
+    post:
+      summary: Create prescription
+      tags: [prescriptions]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePrescriptionRequest'
+      responses:
+        '201':
+          description: Prescription created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionResponse'
+
+  /prescriptions/{prescriptionId}/send-to-pharmacy:
+    post:
+      summary: Send prescription to pharmacy
+      tags: [prescriptions]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: prescriptionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Prescription sent to pharmacy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionResponse'
+
+  /prescriptions/{prescriptionId}/cancel:
+    post:
+      summary: Cancel prescription
+      tags: [prescriptions]
+      parameters:
+        - in: header
+          name: x-tenant-id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: prescriptionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Prescription cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionResponse'
+
+  /diagnoses/search:
+    get:
+      summary: Search ICD-10 codes
+      tags: [icd10]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 2
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: ICD-10 search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ICD10Code'
+
+components:
+  schemas:
+    Vitals:
+      type: object
+      properties:
+        bloodPressure:
+          type: string
+        pulse:
+          type: number
+        temperature:
+          type: number
+        respiratoryRate:
+          type: number
+        oxygenSaturation:
+          type: number
+        weight:
+          type: number
+        height:
+          type: number
+        bmi:
+          type: number
+
+    Encounter:
+      type: object
+      required: [id, tenantId, patientId, providerId, departmentId, encounterType, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        providerId:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+          nullable: true
+        departmentId:
+          type: string
+          format: uuid
+        encounterType:
+          type: string
+          enum: [outpatient, inpatient, emergency, day_case]
+        status:
+          type: string
+          enum: [draft, in_progress, finalized, discharged]
+        chiefComplaint:
+          type: string
+          nullable: true
+        vitals:
+          $ref: '#/components/schemas/Vitals'
+        examinationNotes:
+          type: string
+          nullable: true
+        treatmentPlan:
+          type: string
+          nullable: true
+        followUpDate:
+          type: string
+          format: date
+          nullable: true
+        finalizedAt:
+          type: string
+          format: date-time
+          nullable: true
+        dischargeNotes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Diagnosis:
+      type: object
+      required: [id, encounterId, tenantId, description, diagnosisType, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        icd10Code:
+          type: string
+          nullable: true
+        description:
+          type: string
+        diagnosisType:
+          type: string
+          enum: [primary, secondary, provisional]
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PrescriptionItem:
+      type: object
+      required: [id, prescriptionId, drugName, dosage, frequency, duration]
+      properties:
+        id:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        drugName:
+          type: string
+        genericName:
+          type: string
+          nullable: true
+        dosage:
+          type: string
+        frequency:
+          type: string
+        duration:
+          type: string
+        route:
+          type: string
+          nullable: true
+        instructions:
+          type: string
+          nullable: true
+        refillCount:
+          type: integer
+          default: 0
+        substitutionAllowed:
+          type: boolean
+          default: true
+
+    Prescription:
+      type: object
+      required: [id, encounterId, patientId, tenantId, prescribedById, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        prescribedById:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [draft, active, sent_to_pharmacy, partially_dispensed, dispensed, cancelled]
+        notes:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrescriptionItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ICD10Code:
+      type: object
+      required: [id, code, description]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+          nullable: true
+
+    CreateEncounterRequest:
+      type: object
+      required: [patientId, providerId, departmentId, encounterType]
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        providerId:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        departmentId:
+          type: string
+          format: uuid
+        encounterType:
+          type: string
+          enum: [outpatient, inpatient, emergency, day_case]
+        chiefComplaint:
+          type: string
+        vitals:
+          $ref: '#/components/schemas/Vitals'
+
+    UpdateEncounterRequest:
+      type: object
+      properties:
+        chiefComplaint:
+          type: string
+        vitals:
+          $ref: '#/components/schemas/Vitals'
+        examinationNotes:
+          type: string
+        treatmentPlan:
+          type: string
+        followUpDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [draft, in_progress]
+
+    AddDiagnosisRequest:
+      type: object
+      required: [description]
+      properties:
+        icd10Code:
+          type: string
+        description:
+          type: string
+        diagnosisType:
+          type: string
+          enum: [primary, secondary, provisional]
+          default: primary
+        notes:
+          type: string
+        createdBy:
+          type: string
+          format: uuid
+
+    CreatePrescriptionRequest:
+      type: object
+      required: [encounterId, patientId, prescribedById, items]
+      properties:
+        encounterId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        prescribedById:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [drugName, dosage, frequency, duration]
+            properties:
+              drugName:
+                type: string
+              genericName:
+                type: string
+              dosage:
+                type: string
+              frequency:
+                type: string
+              duration:
+                type: string
+              route:
+                type: string
+              instructions:
+                type: string
+              refillCount:
+                type: integer
+                default: 0
+              substitutionAllowed:
+                type: boolean
+                default: true
+
+    EncounterResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Encounter'
+
+    EncounterListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Encounter'
+        pagination:
+          type: object
+          properties:
+            total:
+              type: integer
+            limit:
+              type: integer
+            offset:
+              type: integer
+
+    PrescriptionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Prescription'
+
+    PrescriptionListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prescription'
+        pagination:
+          type: object
+          properties:
+            total:
+              type: integer
+            limit:
+              type: integer
+            offset:
+              type: integer
+
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request / validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflict (e.g. encounter already finalized)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

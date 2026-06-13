@@ -1,0 +1,1039 @@
+openapi: "3.0.3"
+info:
+  title: HealthOS Tenants API
+  version: "1.0.0"
+  description: |
+    Platform-admin facing API for managing hospital tenants, subscriptions,
+    license keys, and branches within the HealthOS ecosystem.
+    All endpoints require platform-admin authentication.
+  contact:
+    name: HealthOS Platform Team
+    email: platform@healthos.io
+servers:
+  - url: http://localhost:3002
+    description: Local development
+  - url: https://api.healthos.io/tenants
+    description: Production
+
+tags:
+  - name: tenants
+    description: Tenant lifecycle management
+  - name: subscriptions
+    description: Subscription and billing management
+  - name: license-keys
+    description: License key generation and management
+  - name: branches
+    description: Branch management per tenant
+  - name: dashboard
+    description: Platform-level metrics and analytics
+
+paths:
+  /admin/tenants:
+    get:
+      operationId: listTenants
+      tags: [tenants]
+      summary: List all tenants
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive, suspended, trial, expired]
+        - name: country
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: Paginated tenant list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedTenants"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    post:
+      operationId: createTenant
+      tags: [tenants]
+      summary: Create a new tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTenantRequest"
+      responses:
+        "201":
+          description: Tenant created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/tenants/{id}:
+    get:
+      operationId: getTenant
+      tags: [tenants]
+      summary: Get a tenant by ID
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: Tenant details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      operationId: updateTenant
+      tags: [tenants]
+      summary: Update tenant details
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTenantRequest"
+      responses:
+        "200":
+          description: Updated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      operationId: deleteTenant
+      tags: [tenants]
+      summary: Soft-delete a tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      responses:
+        "204":
+          description: Tenant deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/tenants/{id}/activate:
+    post:
+      operationId: activateTenant
+      tags: [tenants]
+      summary: Activate a tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: Tenant activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/tenants/{id}/suspend:
+    post:
+      operationId: suspendTenant
+      tags: [tenants]
+      summary: Suspend a tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendRequest"
+      responses:
+        "200":
+          description: Tenant suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/tenants/{id}/reactivate:
+    post:
+      operationId: reactivateTenant
+      tags: [tenants]
+      summary: Reactivate a suspended tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+      responses:
+        "200":
+          description: Tenant reactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [subscriptions]
+      summary: List all subscriptions
+      parameters:
+        - name: tenantId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, trial, suspended, expired, cancelled]
+        - name: plan
+          in: query
+          schema:
+            type: string
+            enum: [trial, starter, professional, enterprise]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated subscription list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedSubscriptions"
+
+    post:
+      operationId: createSubscription
+      tags: [subscriptions]
+      summary: Create a new subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubscriptionRequest"
+      responses:
+        "201":
+          description: Subscription created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /admin/subscriptions/{id}:
+    get:
+      operationId: getSubscription
+      tags: [subscriptions]
+      summary: Get subscription by ID
+      parameters:
+        - $ref: "#/components/parameters/SubscriptionId"
+      responses:
+        "200":
+          description: Subscription details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      operationId: updateSubscription
+      tags: [subscriptions]
+      summary: Update subscription
+      parameters:
+        - $ref: "#/components/parameters/SubscriptionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionRequest"
+      responses:
+        "200":
+          description: Updated subscription
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /admin/subscriptions/{id}/renew:
+    post:
+      operationId: renewSubscription
+      tags: [subscriptions]
+      summary: Renew a subscription
+      parameters:
+        - $ref: "#/components/parameters/SubscriptionId"
+      responses:
+        "200":
+          description: Subscription renewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /admin/subscriptions/{id}/suspend:
+    post:
+      operationId: suspendSubscription
+      tags: [subscriptions]
+      summary: Suspend a subscription
+      parameters:
+        - $ref: "#/components/parameters/SubscriptionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendRequest"
+      responses:
+        "200":
+          description: Subscription suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+
+  /admin/license-keys:
+    get:
+      operationId: listLicenseKeys
+      tags: [license-keys]
+      summary: List license keys
+      parameters:
+        - name: tenantId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, expired, revoked, pending]
+      responses:
+        "200":
+          description: List of license keys
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LicenseKey"
+                  total:
+                    type: integer
+
+    post:
+      operationId: generateLicenseKey
+      tags: [license-keys]
+      summary: Generate a new license key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateLicenseRequest"
+      responses:
+        "201":
+          description: License key generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateLicenseResponse"
+
+  /admin/license-keys/{id}/revoke:
+    post:
+      operationId: revokeLicenseKey
+      tags: [license-keys]
+      summary: Revoke a license key
+      parameters:
+        - $ref: "#/components/parameters/LicenseKeyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendRequest"
+      responses:
+        "200":
+          description: License key revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/license-keys/{id}/regenerate:
+    post:
+      operationId: regenerateLicenseKey
+      tags: [license-keys]
+      summary: Regenerate a license key (revoke old, issue new)
+      parameters:
+        - $ref: "#/components/parameters/LicenseKeyId"
+      responses:
+        "200":
+          description: New license key issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateLicenseResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/branches:
+    get:
+      operationId: listBranches
+      tags: [branches]
+      summary: List branches (optionally filtered by tenant)
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive]
+      responses:
+        "200":
+          description: Branch list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Branch"
+                  total:
+                    type: integer
+
+    post:
+      operationId: createBranch
+      tags: [branches]
+      summary: Create a branch for a tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBranchRequest"
+      responses:
+        "201":
+          description: Branch created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+
+  /admin/branches/{id}:
+    get:
+      operationId: getBranch
+      tags: [branches]
+      summary: Get branch by ID
+      parameters:
+        - $ref: "#/components/parameters/BranchId"
+      responses:
+        "200":
+          description: Branch details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      operationId: updateBranch
+      tags: [branches]
+      summary: Update a branch
+      parameters:
+        - $ref: "#/components/parameters/BranchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBranchRequest"
+      responses:
+        "200":
+          description: Updated branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+
+    delete:
+      operationId: deleteBranch
+      tags: [branches]
+      summary: Soft-delete a branch
+      parameters:
+        - $ref: "#/components/parameters/BranchId"
+      responses:
+        "204":
+          description: Branch deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/dashboard:
+    get:
+      operationId: getPlatformMetrics
+      tags: [dashboard]
+      summary: Get platform-level metrics
+      responses:
+        "200":
+          description: Platform metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformMetrics"
+
+components:
+  parameters:
+    TenantId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SubscriptionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    LicenseKeyId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BranchId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Bad request — validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Unauthorized — missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Conflict — resource already exists or invalid state transition
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    Tenant:
+      type: object
+      required: [id, name, code, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        country:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive, suspended, trial, expired]
+        contactEmail:
+          type: string
+          format: email
+          nullable: true
+        contactPhone:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        address:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    TenantListItem:
+      allOf:
+        - $ref: "#/components/schemas/Tenant"
+        - type: object
+          properties:
+            branchCount:
+              type: integer
+            userCount:
+              type: integer
+            subscriptionStatus:
+              type: string
+              nullable: true
+
+    CreateTenantRequest:
+      type: object
+      required: [name, code]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        code:
+          type: string
+          minLength: 2
+          maxLength: 50
+          pattern: "^[A-Z0-9_]+$"
+        country:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        contactPhone:
+          type: string
+        logoUrl:
+          type: string
+          format: uri
+        address:
+          type: object
+          additionalProperties: true
+
+    UpdateTenantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        country:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        contactPhone:
+          type: string
+        logoUrl:
+          type: string
+          format: uri
+        address:
+          type: object
+          additionalProperties: true
+
+    Subscription:
+      type: object
+      required: [id, tenantId, plan, billingCycle, startDate, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        plan:
+          type: string
+          enum: [trial, starter, professional, enterprise]
+        billingCycle:
+          type: string
+          enum: [monthly, yearly]
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum: [active, trial, suspended, expired, cancelled]
+        autoRenew:
+          type: boolean
+        gracePeriodDays:
+          type: integer
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateSubscriptionRequest:
+      type: object
+      required: [tenantId, plan, startDate]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        plan:
+          type: string
+          enum: [trial, starter, professional, enterprise]
+        billingCycle:
+          type: string
+          enum: [monthly, yearly]
+          default: monthly
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        autoRenew:
+          type: boolean
+          default: true
+        gracePeriodDays:
+          type: integer
+          default: 7
+        notes:
+          type: string
+
+    UpdateSubscriptionRequest:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum: [trial, starter, professional, enterprise]
+        billingCycle:
+          type: string
+          enum: [monthly, yearly]
+        endDate:
+          type: string
+          format: date
+        autoRenew:
+          type: boolean
+        gracePeriodDays:
+          type: integer
+        notes:
+          type: string
+
+    LicenseKey:
+      type: object
+      required: [id, tenantId, keyHash, maxUsers, maxBranches, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+          nullable: true
+        keyHash:
+          type: string
+          description: SHA-256 hash of the raw key — never the raw key
+        maxUsers:
+          type: integer
+        maxBranches:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum: [active, expired, revoked, pending]
+        notes:
+          type: string
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokeReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    GenerateLicenseRequest:
+      type: object
+      required: [tenantId, maxUsers, maxBranches]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+        maxUsers:
+          type: integer
+          minimum: 1
+        maxBranches:
+          type: integer
+          minimum: 1
+        expiresAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    GenerateLicenseResponse:
+      type: object
+      required: [licenseKey, record]
+      properties:
+        licenseKey:
+          type: string
+          description: Raw key — shown once, never stored
+        record:
+          $ref: "#/components/schemas/LicenseKey"
+
+    Branch:
+      type: object
+      required: [id, tenantId, name, status, isHeadquarters, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: object
+          nullable: true
+          additionalProperties: true
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        isHeadquarters:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateBranchRequest:
+      type: object
+      required: [tenantId, name]
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        address:
+          type: object
+          additionalProperties: true
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        isHeadquarters:
+          type: boolean
+          default: false
+
+    UpdateBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: object
+          additionalProperties: true
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        status:
+          type: string
+          enum: [active, inactive]
+        isHeadquarters:
+          type: boolean
+
+    PlatformMetrics:
+      type: object
+      required: [totalTenants, activeTenants, trialTenants, suspendedTenants, expiredTenants, newSignupsLast30Days, expiringIn30Days]
+      properties:
+        totalTenants:
+          type: integer
+        activeTenants:
+          type: integer
+        trialTenants:
+          type: integer
+        suspendedTenants:
+          type: integer
+        expiredTenants:
+          type: integer
+        newSignupsLast30Days:
+          type: integer
+        expiringIn30Days:
+          type: integer
+        totalBranches:
+          type: integer
+        totalActiveLicenses:
+          type: integer
+        subscriptionBreakdown:
+          type: object
+          additionalProperties:
+            type: integer
+
+    PaginatedTenants:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantListItem"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    PaginatedSubscriptions:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Subscription"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    SuspendRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+
+    StatusResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error, code, message]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: true

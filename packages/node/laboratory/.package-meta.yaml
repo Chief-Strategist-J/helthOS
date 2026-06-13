@@ -1,0 +1,5 @@
+name: node/laboratory
+stage: 0
+owned_db: postgres/healthos_laboratory
+owned_events:
+  - lab.result-released

@@ -1,0 +1,10 @@
+name: node/auth
+version: 1.0.0
+stage: 0
+owned_contracts:
+  - packages/node/auth/contracts/openapi/v1.yaml
+owned_db: postgres/healthos_auth
+owned_events: []
+port_registry: ""
+tracing_status: partial
+coupling_violations: 0
