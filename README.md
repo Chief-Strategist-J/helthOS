@@ -6,10 +6,19 @@ Live Web Dashboard URL: **[https://dashboard-seven-phi-99.vercel.app](https://da
 
 ---
 
-## 📸 Screenshots & Showcase
+## 📸 Real UI Screen Showcases
 
-### Main Dashboard Screen
-![helthOS Main Dashboard Screen](screenshots/dashboard_ui.jpg)
+### 📊 Main Dashboard
+![helthOS Main Dashboard Screen](screenshots/dashboard.png)
+
+### 👥 Patients Directory
+![helthOS Patients Page](screenshots/patients.png)
+
+### 📅 Appointments Schedule
+![helthOS Appointments Page](screenshots/appointments.png)
+
+### 🛡️ Role-Based Access Control (RBAC) Grid
+![helthOS RBAC Grid](screenshots/rbac.png)
 
 ---
 
